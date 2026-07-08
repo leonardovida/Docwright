@@ -1,0 +1,41 @@
+{
+  "name": "docwright",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Shared Docusaurus defaults and agent artifact tooling for OSS documentation.",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./docusaurus": {
+      "types": "./dist/docusaurus.d.ts",
+      "default": "./dist/docusaurus.js"
+    },
+    "./fs": {
+      "types": "./dist/fs.d.ts",
+      "default": "./dist/fs.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3"
+  },
+  "peerDependencies": {
+    "@docusaurus/core": "^3.10.1",
+    "@docusaurus/preset-classic": "^3.10.1",
+    "@easyops-cn/docusaurus-search-local": "^0.55.2",
+    "docusaurus-plugin-llms": "^0.4.0"
+  },
+  "devDependencies": {
+    "@docusaurus/types": "^3.10.1",
+    "vitest": "^4.1.10"
+  }
+}

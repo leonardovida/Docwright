@@ -1,0 +1,22 @@
+# Docwright
+
+> Reusable Docusaurus defaults for OSS docs that work for humans and agents.
+
+This file is a curated index for agents and LLM-backed tools. The human-authored docs live in `docs/`; generated Markdown mirrors are available at the linked `.md` URLs.
+
+## Docs
+
+- [Docwright](https://leonardovida.github.io/Docwright/docs/index.md): Overview of the reusable OSS documentation toolkit and its default documentation architecture.
+- [Install](https://leonardovida.github.io/Docwright/docs/start-here/install.md): Install the Docwright workspace dependencies and verify the local toolkit.
+- [Quickstart](https://leonardovida.github.io/Docwright/docs/start-here/quickstart.md): Create or refresh an OSS documentation site using create-docwright.
+- [Adopt In A Repository](https://leonardovida.github.io/Docwright/docs/guides/adopt-in-repo.md): Add Docwright to an existing open source repository without replacing authored docs.
+- [Agent Exposure](https://leonardovida.github.io/Docwright/docs/guides/agent-exposure.md): Explain the generated files that make the documentation easy for agents and LLM tools to consume.
+- [Configuration](https://leonardovida.github.io/Docwright/docs/reference/configuration.md): Reference for docwright.config.ts and the defineDocwrightConfig interface.
+- [CLI](https://leonardovida.github.io/Docwright/docs/reference/cli.md): Reference for create-docwright commands and their intended behavior.
+- [Architecture](https://leonardovida.github.io/Docwright/docs/concepts/architecture.md): Explain how the Docwright toolkit separates authored docs from reusable infrastructure.
+- [Development](https://leonardovida.github.io/Docwright/docs/contributing/development.md): Build, test, and verify the Docwright toolkit locally.
+- [For Agents](https://leonardovida.github.io/Docwright/docs/for-agents.md): Operational source map and invariants for coding agents working in this repository.
+
+## Optional
+
+- [OpenWiki quickstart](https://leonardovida.github.io/Docwright/openwiki/quickstart.md): Supplemental generated repository context for coding agents.

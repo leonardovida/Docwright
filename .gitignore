@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+.DS_Store
+
+website/build/
+website/.docusaurus/
+website/node_modules/
+
+.openwiki/

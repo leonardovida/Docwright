@@ -1,0 +1,267 @@
+# Docwright
+
+> Reusable Docusaurus defaults for OSS docs that work for humans and agents.
+
+This file contains the full public documentation corpus as Markdown for agent and LLM use.
+
+Source: https://leonardovida.github.io/Docwright/docs/index.md
+
+# Docwright
+
+> Overview of the reusable OSS documentation toolkit and its default documentation architecture.
+
+Docwright gives open source repositories a shared documentation foundation built on Docusaurus. The goal is to keep each project focused on its own documentation while reusing strong defaults for navigation, style, search, SEO, generated agent artifacts, workflows, and validation.
+
+Use this site to understand the template, adopt it in a repository, and maintain it safely across many projects.
+
+## Where To Start
+
+- [Install the toolkit](./start-here/install.md)
+- [Create a docs site](./start-here/quickstart.md)
+- [Adopt it in an existing repository](./guides/adopt-in-repo.md)
+- [Configure project settings](./reference/configuration.md)
+- [Read the agent notes](./for-agents.md)
+
+## What It Provides
+
+- A shared Docusaurus v3 configuration with local search by default.
+- A syncable `website/` shell that keeps `docs/` as the canonical source.
+- Generated `llms.txt`, `llms-full.txt`, Markdown mirrors, and `docs-index.json`.
+- Optional OpenWiki update workflow for supplemental generated agent context.
+- CI validation for metadata, links, generated artifacts, and workflow rules.
+
+## Current Dogfood Config
+
+This repository publishes itself as Docwright at `https://leonardovida.github.io/Docwright`.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/start-here/install.md
+
+# Install
+
+> Install the Docwright workspace dependencies and verify the local toolkit.
+
+Use Node 22 and pnpm.
+
+```sh
+pnpm install
+pnpm verify
+```
+
+The verify command builds both packages, runs tests, regenerates agent artifacts, validates the repository with the doctor, and builds the Docusaurus site.
+
+The dogfood site is configured for `https://leonardovida.github.io/Docwright`.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/start-here/quickstart.md
+
+# Quickstart
+
+> Create or refresh an OSS documentation site using create-docwright.
+
+Run the scaffold command in an OSS repository:
+
+```sh
+create-docwright init
+```
+
+Then review `docwright.config.ts` and replace the owner, repository, and docs URL placeholders with real values.
+
+Generate agent artifacts and validate the site:
+
+```sh
+pnpm install
+pnpm docwright:verify
+```
+
+For ongoing updates, pull the newest `docwright` package and run:
+
+```sh
+create-docwright sync
+pnpm docwright:verify
+```
+
+The command updates managed files in `website/` and `.github/workflows/` while preserving project-authored docs.
+
+This repository uses the same flow for Docwright.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/guides/adopt-in-repo.md
+
+# Adopt In A Repository
+
+> Add Docwright to an existing open source repository without replacing authored docs.
+
+Start by treating existing Markdown docs as source material, not disposable template output.
+
+1. Add the workspace package or published dependency.
+2. Run `create-docwright init`.
+3. Move or link the current documentation into `docs/`.
+4. Update `docwright.config.ts` with the real repository and Pages URLs.
+5. Run `pnpm docwright:doctor` and fix missing front matter, unstable paths, and broken links.
+6. Run `pnpm docwright:build` and inspect the generated site.
+
+For a project already using Docusaurus, keep its authored pages and replace only infrastructure that is now managed by Docwright.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/guides/agent-exposure.md
+
+# Agent Exposure
+
+> Explain the generated files that make the documentation easy for agents and LLM tools to consume.
+
+Docwright exposes the same documentation in formats optimized for different readers.
+
+- `docs/` is the canonical human-authored source.
+- `llms.txt` is the concise agent entrypoint.
+- `llms-full.txt` is the complete public docs corpus in one Markdown file.
+- `docs-index.json` is a structured page index for tools.
+- Generated Markdown mirrors make the public Docusaurus site readable without HTML extraction.
+- OpenWiki can add supplemental generated repository context under `openwiki/` when enabled.
+
+OpenWiki is intentionally optional. It is useful for agents, but generated text should enter the repository through review PRs and should not replace curated docs.
+
+The dogfood config for Docwright enables OpenWiki as repository-local supplemental context.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/reference/configuration.md
+
+# Configuration
+
+> Reference for docwright.config.ts and the defineDocwrightConfig interface.
+
+Each repository defines `docwright.config.ts`:
+
+```ts
+
+  project: { name, tagline, repoUrl, docsUrl, license },
+  site: { organizationName, projectName, baseUrl, editUrl },
+  search: { provider: "local" },
+  agent: { llms: true, markdownMirrors: true, openwiki: "off" },
+  docs: { versioning: "off", api: "none" }
+});
+```
+
+## Project
+
+- `name`: Display name and `llms.txt` heading.
+- `tagline`: Site description and agent summary.
+- `repoUrl`: Public repository URL.
+- `docsUrl`: Public docs base URL, including the GitHub Pages project path when needed.
+- `license`: License label shown in metadata and footer.
+
+## Search
+
+Use `provider: "local"` for zero-credential search. Use `provider: "algolia"` only when `appId`, `apiKey`, and `indexName` are configured.
+
+## Agent
+
+Set `openwiki: "repo"` only when the repository should include the scheduled OpenWiki update workflow.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/reference/cli.md
+
+# CLI
+
+> Reference for create-docwright commands and their intended behavior.
+
+`create-docwright` provides four commands.
+
+## init
+
+Scaffolds `docs/`, `website/`, `AGENTS.md`, root package scripts, workflows, generated root agent artifacts, and a starter `docwright.config.ts` when missing.
+
+## sync
+
+Updates managed shell files and workflows. It does not overwrite authored docs.
+
+## doctor
+
+Validates config, required front matter, stable docs paths, internal links, generated agent artifacts, search settings, and optional OpenWiki workflow rules.
+
+## generate-agent-artifacts
+
+Generates root `llms.txt`, `llms-full.txt`, and `docs-index.json` from the canonical `docs/` tree. The Docusaurus build emits public Markdown mirrors into `website/build/docs/`.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/concepts/architecture.md
+
+# Architecture
+
+> Explain how the Docwright toolkit separates authored docs from reusable infrastructure.
+
+Docwright separates repository-owned content from reusable infrastructure.
+
+- `docs/` is owned by the consuming project.
+- `website/` is the Docusaurus shell generated and synced by the toolkit.
+- `packages/docwright` contains shared config, theme defaults, sidebar defaults, artifact generation, and validation.
+- `packages/create-docwright` contains the CLI for scaffolding, syncing, doctor checks, and artifact generation.
+
+This shape keeps documentation readable in GitHub, easy to publish through Docusaurus, and explicit for agents.
+
+Generated files are reproducible from the docs tree. If a generated artifact is stale, the doctor reports it and the fix is to rerun the generator.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/contributing/development.md
+
+# Development
+
+> Build, test, and verify the Docwright toolkit locally.
+
+Run the full local verification command before changing shared behavior:
+
+```sh
+pnpm verify
+```
+
+Focused commands:
+
+```sh
+pnpm build
+pnpm test
+pnpm docwright:generate-agent-artifacts
+pnpm docwright:doctor
+pnpm docwright:build
+```
+
+When changing generated output, update tests and regenerate the root artifacts.
+
+---
+
+Source: https://leonardovida.github.io/Docwright/docs/for-agents.md
+
+# For Agents
+
+> Operational source map and invariants for coding agents working in this repository.
+
+Read this page before editing documentation infrastructure.
+
+## Source Map
+
+- `packages/docwright/src/config.ts` defines the public configuration shape.
+- `packages/docwright/src/docusaurus.ts` turns that config into a Docusaurus site.
+- `packages/docwright/src/agent-artifacts.ts` generates `llms.txt`, `llms-full.txt`, Markdown mirrors, and `docs-index.json`.
+- `packages/docwright/src/doctor.ts` validates docs metadata, links, generated artifacts, and workflows.
+- `packages/create-docwright/src/cli.ts` exposes init, sync, doctor, and artifact commands.
+- `docs/` is the canonical dogfood documentation.
+- `website/` is generated/synced shell infrastructure.
+
+## Invariants
+
+- Do not make OpenWiki the source of truth for public docs.
+- Do not overwrite project-authored docs during sync.
+- Keep generated artifacts deterministic so stale checks are meaningful.
+- Keep local search as the zero-credential default.
+- Run `pnpm verify` before declaring the toolkit working.
+
+## Current Project
+
+Docwright publishes docs at `https://leonardovida.github.io/Docwright`.

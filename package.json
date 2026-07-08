@@ -1,0 +1,30 @@
+{
+  "name": "docwright-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "build": "pnpm --filter docwright build && pnpm --filter create-docwright build",
+    "build:packages": "pnpm build",
+    "test": "pnpm --filter docwright test && pnpm --filter create-docwright test",
+    "docs:build": "pnpm build:packages && pnpm --filter docwright-website build",
+    "docs:start": "pnpm build:packages && pnpm --filter docwright-website start",
+    "generate-agent-artifacts": "pnpm build:packages && node packages/create-docwright/dist/cli.js generate-agent-artifacts",
+    "doctor": "pnpm build:packages && node packages/create-docwright/dist/cli.js doctor",
+    "verify": "pnpm build && pnpm test && pnpm generate-agent-artifacts && pnpm doctor && pnpm docs:build",
+    "docwright:build": "pnpm build:packages && pnpm --filter docwright-website build",
+    "docwright:start": "pnpm build:packages && pnpm --filter docwright-website start",
+    "docwright:serve": "pnpm --filter docwright-website serve",
+    "docwright:generate-agent-artifacts": "pnpm build:packages && node packages/create-docwright/dist/cli.js generate-agent-artifacts",
+    "docwright:doctor": "pnpm build:packages && node packages/create-docwright/dist/cli.js doctor",
+    "docwright:verify": "pnpm docwright:generate-agent-artifacts && pnpm docwright:doctor && pnpm docwright:build"
+  },
+  "devDependencies": {
+    "docwright": "workspace:*",
+    "@types/node": "^22.10.2",
+    "create-docwright": "workspace:*",
+    "typescript": "^5.7.2",
+    "vitest": "^4.1.10"
+  }
+}

@@ -1,0 +1,5 @@
+# @docwright:managed
+User-agent: *
+Allow: /
+
+Sitemap: https://leonardovida.github.io/Docwright/sitemap.xml

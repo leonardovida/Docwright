@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Docwright",
+    "tagline": "Reusable Docusaurus defaults for OSS docs that work for humans and agents.",
+    "repoUrl": "https://github.com/leonardovida/Docwright",
+    "docsUrl": "https://leonardovida.github.io/Docwright",
+    "license": "MIT"
+  },
+  "artifacts": {
+    "llms": true,
+    "markdownMirrors": true,
+    "openwiki": "repo"
+  },
+  "pages": [
+    {
+      "title": "Docwright",
+      "description": "Overview of the reusable OSS documentation toolkit and its default documentation architecture.",
+      "sourcePath": "docs/index.md",
+      "routePath": "/docs",
+      "markdownPath": "docs/index.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/index.md",
+      "tags": [
+        "overview",
+        "docusaurus",
+        "agents"
+      ]
+    },
+    {
+      "title": "Install",
+      "description": "Install the Docwright workspace dependencies and verify the local toolkit.",
+      "sourcePath": "docs/start-here/install.md",
+      "routePath": "/docs/start-here/install",
+      "markdownPath": "docs/start-here/install.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/start-here/install.md",
+      "tags": [
+        "install",
+        "pnpm"
+      ]
+    },
+    {
+      "title": "Quickstart",
+      "description": "Create or refresh an OSS documentation site using create-docwright.",
+      "sourcePath": "docs/start-here/quickstart.md",
+      "routePath": "/docs/start-here/quickstart",
+      "markdownPath": "docs/start-here/quickstart.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/start-here/quickstart.md",
+      "tags": [
+        "quickstart",
+        "cli"
+      ]
+    },
+    {
+      "title": "Adopt In A Repository",
+      "description": "Add Docwright to an existing open source repository without replacing authored docs.",
+      "sourcePath": "docs/guides/adopt-in-repo.md",
+      "routePath": "/docs/guides/adopt-in-repo",
+      "markdownPath": "docs/guides/adopt-in-repo.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/guides/adopt-in-repo.md",
+      "tags": [
+        "adoption",
+        "migration"
+      ]
+    },
+    {
+      "title": "Agent Exposure",
+      "description": "Explain the generated files that make the documentation easy for agents and LLM tools to consume.",
+      "sourcePath": "docs/guides/agent-exposure.md",
+      "routePath": "/docs/guides/agent-exposure",
+      "markdownPath": "docs/guides/agent-exposure.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/guides/agent-exposure.md",
+      "tags": [
+        "agents",
+        "llms",
+        "geo"
+      ]
+    },
+    {
+      "title": "Configuration",
+      "description": "Reference for docwright.config.ts and the defineDocwrightConfig interface.",
+      "sourcePath": "docs/reference/configuration.md",
+      "routePath": "/docs/reference/configuration",
+      "markdownPath": "docs/reference/configuration.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/reference/configuration.md",
+      "tags": [
+        "configuration",
+        "reference"
+      ]
+    },
+    {
+      "title": "CLI",
+      "description": "Reference for create-docwright commands and their intended behavior.",
+      "sourcePath": "docs/reference/cli.md",
+      "routePath": "/docs/reference/cli",
+      "markdownPath": "docs/reference/cli.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/reference/cli.md",
+      "tags": [
+        "cli",
+        "reference"
+      ]
+    },
+    {
+      "title": "Architecture",
+      "description": "Explain how the Docwright toolkit separates authored docs from reusable infrastructure.",
+      "sourcePath": "docs/concepts/architecture.md",
+      "routePath": "/docs/concepts/architecture",
+      "markdownPath": "docs/concepts/architecture.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/concepts/architecture.md",
+      "tags": [
+        "architecture",
+        "docusaurus"
+      ]
+    },
+    {
+      "title": "Development",
+      "description": "Build, test, and verify the Docwright toolkit locally.",
+      "sourcePath": "docs/contributing/development.md",
+      "routePath": "/docs/contributing/development",
+      "markdownPath": "docs/contributing/development.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/contributing/development.md",
+      "tags": [
+        "development",
+        "contributing"
+      ]
+    },
+    {
+      "title": "For Agents",
+      "description": "Operational source map and invariants for coding agents working in this repository.",
+      "sourcePath": "docs/for-agents.md",
+      "routePath": "/docs/for-agents",
+      "markdownPath": "docs/for-agents.md",
+      "markdownUrl": "https://leonardovida.github.io/Docwright/docs/for-agents.md",
+      "tags": [
+        "agents",
+        "source-map"
+      ]
+    }
+  ]
+}

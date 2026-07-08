@@ -1,0 +1,25 @@
+{
+  "name": "create-docwright",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "CLI for scaffolding and maintaining Docwright documentation sites.",
+  "license": "MIT",
+  "bin": {
+    "create-docwright": "./dist/cli.js",
+    "docwright": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "docwright": "workspace:*",
+    "jiti": "^2.6.1"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.10"
+  }
+}
