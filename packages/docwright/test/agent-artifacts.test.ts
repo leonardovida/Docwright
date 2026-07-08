@@ -43,6 +43,12 @@ Hello.
     await expect(
       readFile(path.join(rootDir, "docs-index.json"), "utf8")
     ).resolves.toContain('"schemaVersion": 1');
+    await expect(
+      readFile(path.join(rootDir, "docs/index.md"), "utf8")
+    ).resolves.toContain("title: Test Project");
+    expect(result.files.map((filePath) => path.relative(rootDir, filePath))).not.toContain(
+      "docs/index.md"
+    );
 
     await rm(rootDir, { recursive: true, force: true });
   });
@@ -74,6 +80,23 @@ sidebar_position: 1
     await rm(rootDir, { recursive: true, force: true });
   });
 
+  it("refuses to write Markdown mirrors into source docs", async () => {
+    const rootDir = await tempRepo();
+    const config = testConfig();
+
+    await writeDocIndex(rootDir);
+
+    await expect(
+      generateAgentArtifacts({
+        rootDir,
+        config,
+        includeMarkdownMirrors: true
+      })
+    ).rejects.toThrow("would overwrite docs/");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
   it("doctor reports missing docs directory without throwing", async () => {
     const rootDir = await mkdtemp(path.join(os.tmpdir(), "docwright-test-"));
     const config = testConfig();
@@ -81,6 +104,79 @@ sidebar_position: 1
     const result = await runDoctor({ rootDir, config });
 
     expect(result.errors).toContain("docs/ directory is required.");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("doctor warns when generated config placeholders remain", async () => {
+    const rootDir = await tempRepo();
+    const config = defineDocwrightConfig({
+      ...testConfig(),
+      project: {
+        ...testConfig().project,
+        repoUrl: "https://github.com/OWNER/test-project",
+        docsUrl: "https://OWNER.github.io/test-project"
+      },
+      site: {
+        ...testConfig().site,
+        organizationName: "OWNER",
+        editUrl: "https://github.com/OWNER/test-project/edit/main/"
+      }
+    });
+
+    await writeDocIndex(rootDir);
+    await generateAgentArtifacts({ rootDir, config });
+
+    const result = await runDoctor({ rootDir, config });
+
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join("\n")).toContain("OWNER placeholder");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("doctor ignores code-block links and parses markdown link targets", async () => {
+    const rootDir = await tempRepo();
+    const config = testConfig();
+
+    await writeFile(
+      path.join(rootDir, "docs/index.md"),
+      `---
+title: Test Project
+description: Project overview for agents and users.
+sidebar_position: 1
+---
+
+# Test Project
+
+[Guide](./guide.md#install "Read the guide")
+[Search](./guide.md?tab=install)
+[Phone](tel:+15555550100)
+
+\`\`\`md
+[Example only](./missing.md)
+\`\`\`
+`,
+      "utf8"
+    );
+    await writeFile(
+      path.join(rootDir, "docs/guide.md"),
+      `---
+title: Guide
+description: Guide page for testing markdown link validation.
+sidebar_position: 2
+---
+
+# Guide
+`,
+      "utf8"
+    );
+
+    await generateAgentArtifacts({ rootDir, config });
+
+    const result = await runDoctor({ rootDir, config });
+
+    expect(result.errors).toEqual([]);
 
     await rm(rootDir, { recursive: true, force: true });
   });

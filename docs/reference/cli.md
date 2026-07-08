@@ -13,6 +13,8 @@ tags: [cli, reference]
 
 Scaffolds `docs/`, `website/`, `AGENTS.md`, root package scripts, workflows, generated root agent artifacts, and a starter `docwright.config.ts` when missing.
 
+When the current repository has a GitHub `origin` remote, `init` uses that owner and repository name for the default repo, Pages, edit, and base URLs. Without a GitHub remote, it leaves `OWNER` placeholders and `doctor` reports warnings until they are replaced.
+
 ## sync
 
 Updates managed shell files and workflows. It does not overwrite authored docs.
@@ -23,4 +25,4 @@ Validates config, required front matter, stable docs paths, internal links, gene
 
 ## generate-agent-artifacts
 
-Generates root `llms.txt`, `llms-full.txt`, and `docs-index.json` from the canonical `docs/` tree. The Docusaurus build emits public Markdown mirrors into `website/build/docs/`.
+Generates root `llms.txt`, `llms-full.txt`, and `docs-index.json` from the canonical `docs/` tree. The command does not write Markdown mirrors into source `docs/`; the Docusaurus build emits public Markdown mirrors into `website/build/docs/`.

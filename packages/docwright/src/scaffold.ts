@@ -304,10 +304,25 @@ async function upsertPnpmWorkspace(
 }
 
 function workspaceIncludesWebsite(content: string): boolean {
-  return (
-    /^\s*-\s*["']?website["']?\s*$/mu.test(content) ||
-    /^packages:\s*\[[^\]]*["']?website["']?[^\]]*\]\s*$/mu.test(content)
-  );
+  const inlineMatch = /^packages:\s*\[([^\]]*)\]\s*$/mu.exec(content);
+
+  if (inlineMatch) {
+    return inlineMatch[1]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/gu, ""))
+      .includes("website");
+  }
+
+  const blockMatch = /^packages:\s*\n((?:^[ \t]+-\s*.*\n?)*)/mu.exec(content);
+
+  if (!blockMatch) {
+    return false;
+  }
+
+  return blockMatch[1]
+    .split("\n")
+    .map((line) => line.trim().replace(/^-\s*/u, "").replace(/^["']|["']$/gu, ""))
+    .includes("website");
 }
 
 function addWebsiteWorkspacePackage(content: string): string {
@@ -452,9 +467,20 @@ function hasPackageDependency(
   ].some((dependencies) => packageName in stringRecord(dependencies));
 }
 
-export function defaultConfigFile(projectName: string): string {
-  const title = titleCase(projectName);
-  const projectSlug = packageNameFromProject(projectName);
+export type DefaultConfigOptions = {
+  owner?: string;
+  repo?: string;
+};
+
+export function defaultConfigFile(
+  projectName: string,
+  options: DefaultConfigOptions = {}
+): string {
+  const projectIdentifier = options.repo ?? projectName;
+  const title = titleCase(projectIdentifier);
+  const projectSlug = packageNameFromProject(projectIdentifier);
+  const owner = options.owner ?? "OWNER";
+  const repo = options.repo ?? projectSlug;
 
   return `import { defineDocwrightConfig } from "docwright";
 
@@ -462,15 +488,15 @@ export default defineDocwrightConfig({
   project: {
     name: "${title}",
     tagline: "Documentation for ${title}.",
-    repoUrl: "https://github.com/OWNER/${projectSlug}",
-    docsUrl: "https://OWNER.github.io/${projectSlug}",
+    repoUrl: "https://github.com/${owner}/${repo}",
+    docsUrl: "https://${owner}.github.io/${repo}",
     license: "MIT"
   },
   site: {
-    organizationName: "OWNER",
-    projectName: "${projectSlug}",
-    baseUrl: "/${projectSlug}/",
-    editUrl: "https://github.com/OWNER/${projectSlug}/edit/main/"
+    organizationName: "${owner}",
+    projectName: "${repo}",
+    baseUrl: "/${repo}/",
+    editUrl: "https://github.com/${owner}/${repo}/edit/main/"
   },
   search: {
     provider: "local"
@@ -989,7 +1015,7 @@ Run the scaffold command in an OSS repository:
 create-docwright init
 \`\`\`
 
-Then review ` + "`docwright.config.ts`" + ` and replace the owner, repository, and docs URL placeholders with real values.
+If the repository has a GitHub ` + "`origin`" + ` remote, the generated ` + "`docwright.config.ts`" + ` uses that owner and repository name. Otherwise, review the file and replace the owner, repository, and docs URL placeholders with real values.
 
 Generate agent artifacts and validate the site:
 
@@ -1117,6 +1143,8 @@ tags: [cli, reference]
 
 Scaffolds ` + "`docs/`" + `, ` + "`website/`" + `, ` + "`AGENTS.md`" + `, root package scripts, workflows, generated root agent artifacts, and a starter ` + "`docwright.config.ts`" + ` when missing.
 
+When the current repository has a GitHub ` + "`origin`" + ` remote, ` + "`init`" + ` uses that owner and repository name for the default repo, Pages, edit, and base URLs. Without a GitHub remote, it leaves ` + "`OWNER`" + ` placeholders and ` + "`doctor`" + ` reports warnings until they are replaced.
+
 ## sync
 
 Updates managed shell files and workflows. It does not overwrite authored docs.
@@ -1127,7 +1155,7 @@ Validates config, required front matter, stable docs paths, internal links, gene
 
 ## generate-agent-artifacts
 
-Generates root ` + "`llms.txt`" + `, ` + "`llms-full.txt`" + `, and ` + "`docs-index.json`" + ` from the canonical ` + "`docs/`" + ` tree. The Docusaurus build emits public Markdown mirrors into ` + "`website/build/docs/`" + `.
+Generates root ` + "`llms.txt`" + `, ` + "`llms-full.txt`" + `, and ` + "`docs-index.json`" + ` from the canonical ` + "`docs/`" + ` tree. The command does not write Markdown mirrors into source ` + "`docs/`" + `; the Docusaurus build emits public Markdown mirrors into ` + "`website/build/docs/`" + `.
 `;
 }
 

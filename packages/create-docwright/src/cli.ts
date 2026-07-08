@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import path, { basename, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { createJiti } from "jiti";
 import {
   defaultConfigFile,
@@ -14,6 +16,7 @@ import {
 import { pathExists, writeText } from "docwright/fs";
 
 const requireFromCli = createRequire(import.meta.url);
+const execFileAsync = promisify(execFile);
 
 type Command = "init" | "sync" | "doctor" | "generate-agent-artifacts" | "help";
 
@@ -77,7 +80,11 @@ async function init(cwd: string): Promise<void> {
   const configPath = join(cwd, "docwright.config.ts");
 
   if (!(await pathExists(configPath))) {
-    await writeText(configPath, defaultConfigFile(basename(cwd)));
+    const remoteProject = await readGitHubRemoteProject(cwd);
+    await writeText(
+      configPath,
+      defaultConfigFile(remoteProject?.repo ?? basename(cwd), remoteProject)
+    );
   }
 
   const config = await loadConfig(cwd);
@@ -131,6 +138,44 @@ async function loadConfig(cwd: string): Promise<DocwrightConfig> {
   throw new Error(
     `No Docwright config found at ${configPath}. Run create-docwright init first.`
   );
+}
+
+type GitHubRemoteProject = {
+  owner: string;
+  repo: string;
+};
+
+async function readGitHubRemoteProject(
+  cwd: string
+): Promise<GitHubRemoteProject | undefined> {
+  try {
+    const { stdout } = await execFileAsync("git", ["-C", cwd, "remote", "get-url", "origin"]);
+    return parseGitHubRemoteUrl(stdout.trim());
+  } catch {
+    return undefined;
+  }
+}
+
+function parseGitHubRemoteUrl(remoteUrl: string): GitHubRemoteProject | undefined {
+  const match =
+    /^git@github\.com:(?<owner>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?$/u.exec(
+      remoteUrl
+    ) ??
+    /^https:\/\/github\.com\/(?<owner>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?(?:\/)?$/u.exec(
+      remoteUrl
+    ) ??
+    /^ssh:\/\/git@github\.com\/(?<owner>[^/]+)\/(?<repo>[^/]+?)(?:\.git)?(?:\/)?$/u.exec(
+      remoteUrl
+    );
+
+  if (!match?.groups) {
+    return undefined;
+  }
+
+  return {
+    owner: match.groups.owner,
+    repo: match.groups.repo
+  };
 }
 
 function getConfigExport(loaded: unknown): DocwrightConfig {

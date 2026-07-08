@@ -32,7 +32,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
     errors.push("docs/index.md is required.");
   }
 
-  validateConfig(options.config, errors);
+  validateConfig(options.config, errors, warnings);
 
   let pages: Awaited<ReturnType<typeof collectDocsPages>> = [];
 
@@ -58,7 +58,11 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
   return { errors, warnings };
 }
 
-function validateConfig(config: DocwrightConfig, errors: string[]): void {
+function validateConfig(
+  config: DocwrightConfig,
+  errors: string[],
+  warnings: string[]
+): void {
   if (config.search.provider === "algolia") {
     const algolia = config.search.algolia;
 
@@ -69,8 +73,34 @@ function validateConfig(config: DocwrightConfig, errors: string[]): void {
     }
   }
 
-  if (!/^https?:\/\//u.test(config.project.docsUrl)) {
-    errors.push("project.docsUrl must be an absolute http(s) URL.");
+  for (const [field, value] of [
+    ["project.repoUrl", config.project.repoUrl],
+    ["project.docsUrl", config.project.docsUrl],
+    ["site.editUrl", config.site.editUrl]
+  ] as const) {
+    if (!isHttpUrl(value)) {
+      errors.push(`${field} must be an absolute http(s) URL.`);
+    }
+  }
+
+  for (const [field, value] of [
+    ["project.repoUrl", config.project.repoUrl],
+    ["project.docsUrl", config.project.docsUrl],
+    ["site.organizationName", config.site.organizationName],
+    ["site.editUrl", config.site.editUrl]
+  ] as const) {
+    if (/\bOWNER\b/u.test(value)) {
+      warnings.push(`${field} still contains the generated OWNER placeholder.`);
+    }
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
   }
 }
 
@@ -122,13 +152,20 @@ async function validateMarkdownLinks(
 
   for (const filePath of files) {
     const raw = await readText(filePath);
+    const searchableMarkdown = stripFencedCodeBlocks(raw);
     const relativePath = path.relative(docsDir, filePath).replaceAll(path.sep, "/");
-    const linkPattern = /\[[^\]]+\]\((?!https?:|mailto:|#)([^)]+)\)/gu;
+    const linkPattern = /!?\[[^\]]+\]\(([^)]+)\)/gu;
 
-    for (const match of raw.matchAll(linkPattern)) {
-      const rawTarget = match[1]?.split("#")[0]?.trim();
+    for (const match of searchableMarkdown.matchAll(linkPattern)) {
+      const linkTarget = parseMarkdownLinkTarget(match[1] ?? "");
 
-      if (!rawTarget || rawTarget.startsWith("/")) {
+      if (!linkTarget || isExternalOrAbsoluteLink(linkTarget)) {
+        continue;
+      }
+
+      const rawTarget = linkTarget.split("#")[0]?.split("?")[0]?.trim();
+
+      if (!rawTarget) {
         continue;
       }
 
@@ -155,6 +192,32 @@ async function validateMarkdownLinks(
       }
     }
   }
+}
+
+function stripFencedCodeBlocks(markdown: string): string {
+  return markdown.replace(
+    /(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)/gu,
+    "\n"
+  );
+}
+
+function parseMarkdownLinkTarget(rawTarget: string): string {
+  const trimmed = rawTarget.trim();
+
+  if (trimmed.startsWith("<")) {
+    const endIndex = trimmed.indexOf(">");
+    return endIndex === -1 ? "" : trimmed.slice(1, endIndex).trim();
+  }
+
+  return trimmed.split(/\s+/u)[0] ?? "";
+}
+
+function isExternalOrAbsoluteLink(linkTarget: string): boolean {
+  return (
+    linkTarget.startsWith("#") ||
+    linkTarget.startsWith("/") ||
+    /^[a-z][a-z0-9+.-]*:/iu.test(linkTarget)
+  );
 }
 
 function validateGeneratedArtifacts(

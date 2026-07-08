@@ -13,7 +13,7 @@ Run the scaffold command in an OSS repository:
 create-docwright init
 ```
 
-Then review `docwright.config.ts` and replace the owner, repository, and docs URL placeholders with real values.
+If the repository has a GitHub `origin` remote, the generated `docwright.config.ts` uses that owner and repository name. Otherwise, review the file and replace the owner, repository, and docs URL placeholders with real values.
 
 Generate agent artifacts and validate the site:
 

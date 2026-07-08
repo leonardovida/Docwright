@@ -129,6 +129,30 @@ Project-owned content.
     await rm(rootDir, { recursive: true, force: true });
   });
 
+  it("init adds website when website appears outside the packages block", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await writeFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      `packages:\n  - "packages/*"\n\nonlyBuiltDependencies:\n  - website\n`,
+      "utf8"
+    );
+
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const workspace = await readFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      "utf8"
+    );
+
+    expect(workspace).toContain('  - "website"');
+    expect(workspace).toContain('  - "packages/*"');
+    expect(workspace).toContain("onlyBuiltDependencies:");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
   it("init repairs pnpm build-policy placeholders", async () => {
     const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
     const cliPath = path.resolve("dist/cli.js");
@@ -173,5 +197,33 @@ Project-owned content.
     expect(config).toContain("https://github.com/OWNER/my-project-docs");
 
     await rm(parentDir, { recursive: true, force: true });
+  });
+
+  it("init infers GitHub owner and repo from origin", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await execFileAsync("git", ["init"], { cwd: rootDir });
+    await execFileAsync("git", [
+      "remote",
+      "add",
+      "origin",
+      "git@github.com:octo-org/CaseRepo.git"
+    ], { cwd: rootDir });
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const rootPackage = JSON.parse(
+      await readFile(path.join(rootDir, "package.json"), "utf8")
+    ) as { name: string };
+    const config = await readFile(path.join(rootDir, "docwright.config.ts"), "utf8");
+
+    expect(rootPackage.name).toBe("caserepo");
+    expect(config).toContain('repoUrl: "https://github.com/octo-org/CaseRepo"');
+    expect(config).toContain('docsUrl: "https://octo-org.github.io/CaseRepo"');
+    expect(config).toContain('organizationName: "octo-org"');
+    expect(config).toContain('projectName: "CaseRepo"');
+    expect(config).toContain('baseUrl: "/CaseRepo/"');
+
+    await rm(rootDir, { recursive: true, force: true });
   });
 });

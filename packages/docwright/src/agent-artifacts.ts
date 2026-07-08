@@ -78,8 +78,16 @@ export async function generateAgentArtifacts(
   options: AgentArtifactOptions
 ): Promise<AgentArtifactResult> {
   const outDir = options.outDir ?? options.rootDir;
+  const outDirIsRoot = path.resolve(outDir) === path.resolve(options.rootDir);
   const includeMarkdownMirrors =
-    options.includeMarkdownMirrors ?? options.config.agent.markdownMirrors;
+    options.includeMarkdownMirrors ??
+    (!outDirIsRoot && options.config.agent.markdownMirrors);
+
+  if (includeMarkdownMirrors && outDirIsRoot) {
+    throw new Error(
+      "Markdown mirrors cannot be generated into rootDir because they would overwrite docs/. Pass a separate outDir."
+    );
+  }
   const pages = await collectDocsPages(options.rootDir, options.config);
   const includeOpenWikiQuickstart =
     options.config.agent.openwiki === "repo" &&
