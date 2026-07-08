@@ -16,7 +16,3 @@ This file is a curated index for agents and LLM-backed tools. The human-authored
 - [Architecture](https://leonardovida.github.io/Docwright/docs/concepts/architecture.md): Explain how the Docwright toolkit separates authored docs from reusable infrastructure.
 - [Development](https://leonardovida.github.io/Docwright/docs/contributing/development.md): Build, test, and verify the Docwright toolkit locally.
 - [For Agents](https://leonardovida.github.io/Docwright/docs/for-agents.md): Operational source map and invariants for coding agents working in this repository.
-
-## Optional
-
-- [OpenWiki quickstart](https://leonardovida.github.io/Docwright/openwiki/quickstart.md): Supplemental generated repository context for coding agents.

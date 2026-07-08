@@ -17,24 +17,6 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
 
   const plugins = [
     docwrightArtifactsPlugin(config),
-    [
-      "docusaurus-plugin-llms",
-      {
-        docsDir: "../docs",
-        generateLLMsTxt: true,
-        generateLLMsFullTxt: true,
-        llmsTxtFilename: "llms-community.txt",
-        llmsFullTxtFilename: "llms-community-full.txt",
-        generateMarkdownFiles: false,
-        includeBlog: false,
-        preserveDirectoryStructure: true,
-        excludeImports: true,
-        removeDuplicateHeadings: true,
-        title: config.project.name,
-        description: config.project.tagline,
-        logLevel: "quiet"
-      }
-    ],
     ...(config.search.provider === "local"
       ? [
           [
@@ -43,6 +25,7 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
               hashed: true,
               indexDocs: true,
               indexPages: true,
+              docsDir: "../docs",
               docsRouteBasePath: "/docs",
               language: ["en"]
             }

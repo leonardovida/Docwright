@@ -239,6 +239,8 @@ async function validateOpenWikiWorkflow(
     "pull-requests: write",
     "contents: write",
     "openwiki@0.0.2",
+    "OPENROUTER_API_KEY is not configured",
+    "steps.openwiki.outputs.ran == 'true'",
     "openwiki/**",
     "AGENTS.md",
     "CLAUDE.md"

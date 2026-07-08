@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import {
   defineDocwrightConfig,
   generateAgentArtifacts,
   runDoctor,
+  createDocwrightDocusaurusConfig,
   type DocwrightConfig
 } from "../src/index.js";
 
@@ -83,14 +84,69 @@ sidebar_position: 1
 
     await rm(rootDir, { recursive: true, force: true });
   });
+
+  it("points local search at the repo-level docs directory", () => {
+    const config = createDocwrightDocusaurusConfig(testConfig());
+    const plugins = config.plugins as unknown[];
+    const localSearchPlugin = plugins.find(
+      (plugin): plugin is [string, { docsDir: string }] =>
+        Array.isArray(plugin) && plugin[0] === "@easyops-cn/docusaurus-search-local"
+    );
+
+    expect(localSearchPlugin?.[1].docsDir).toBe("../docs");
+  });
+
+  it("only links OpenWiki when generated content exists", async () => {
+    const rootDir = await tempRepo();
+    const config = defineDocwrightConfig({
+      ...testConfig(),
+      agent: { llms: true, markdownMirrors: true, openwiki: "repo" }
+    });
+
+    await writeDocIndex(rootDir);
+    await generateAgentArtifacts({ rootDir, config });
+    await expect(readFile(path.join(rootDir, "llms.txt"), "utf8")).resolves.not.toContain(
+      "OpenWiki quickstart"
+    );
+
+    await mkdir(path.join(rootDir, "openwiki"), { recursive: true });
+    await writeFile(
+      path.join(rootDir, "openwiki/quickstart.md"),
+      "# OpenWiki quickstart\n",
+      "utf8"
+    );
+
+    await generateAgentArtifacts({ rootDir, config });
+    await expect(readFile(path.join(rootDir, "llms.txt"), "utf8")).resolves.toContain(
+      "OpenWiki quickstart"
+    );
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
 });
 
 async function tempRepo(): Promise<string> {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), "docwright-test-"));
-  await import("node:fs/promises").then(({ mkdir }) =>
-    mkdir(path.join(rootDir, "docs"), { recursive: true })
-  );
+  await mkdir(path.join(rootDir, "docs"), { recursive: true });
   return rootDir;
+}
+
+async function writeDocIndex(rootDir: string): Promise<void> {
+  await writeFile(
+    path.join(rootDir, "docs/index.md"),
+    `---
+title: Test Project
+description: Project overview for agents and users.
+sidebar_position: 1
+tags: [overview]
+---
+
+# Test Project
+
+Hello.
+`,
+    "utf8"
+  );
 }
 
 function testConfig(): DocwrightConfig {

@@ -13,9 +13,9 @@
     "generate-agent-artifacts": "pnpm build:packages && node packages/create-docwright/dist/cli.js generate-agent-artifacts",
     "doctor": "pnpm build:packages && node packages/create-docwright/dist/cli.js doctor",
     "verify": "pnpm build && pnpm test && pnpm generate-agent-artifacts && pnpm doctor && pnpm docs:build",
-    "docwright:build": "pnpm build:packages && pnpm --filter docwright-website build",
-    "docwright:start": "pnpm build:packages && pnpm --filter docwright-website start",
-    "docwright:serve": "pnpm --filter docwright-website serve",
+    "docwright:build": "pnpm build:packages && pnpm --filter docwright-website --fail-if-no-match build",
+    "docwright:start": "pnpm build:packages && pnpm --filter docwright-website --fail-if-no-match start",
+    "docwright:serve": "pnpm --filter docwright-website --fail-if-no-match serve",
     "docwright:generate-agent-artifacts": "pnpm build:packages && node packages/create-docwright/dist/cli.js generate-agent-artifacts",
     "docwright:doctor": "pnpm build:packages && node packages/create-docwright/dist/cli.js doctor",
     "docwright:verify": "pnpm docwright:generate-agent-artifacts && pnpm docwright:doctor && pnpm docwright:build"

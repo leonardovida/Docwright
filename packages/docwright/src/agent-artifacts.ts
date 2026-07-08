@@ -1,7 +1,7 @@
 import path from "node:path";
 import matter from "gray-matter";
 import { DocwrightConfig, joinUrl } from "./config.js";
-import { listFilesRecursive, readText, writeText } from "./fs.js";
+import { listFilesRecursive, pathExists, readText, writeText } from "./fs.js";
 
 export type DocsPage = {
   sourcePath: string;
@@ -81,6 +81,9 @@ export async function generateAgentArtifacts(
   const includeMarkdownMirrors =
     options.includeMarkdownMirrors ?? options.config.agent.markdownMirrors;
   const pages = await collectDocsPages(options.rootDir, options.config);
+  const includeOpenWikiQuickstart =
+    options.config.agent.openwiki === "repo" &&
+    (await pathExists(path.join(options.rootDir, "openwiki/quickstart.md")));
   const files: string[] = [];
 
   if (options.config.agent.llms) {
@@ -88,7 +91,10 @@ export async function generateAgentArtifacts(
     const llmsFullPath = path.join(outDir, "llms-full.txt");
     const indexPath = path.join(outDir, "docs-index.json");
 
-    await writeText(llmsPath, renderLlmsTxt(options.config, pages));
+    await writeText(
+      llmsPath,
+      renderLlmsTxt(options.config, pages, { includeOpenWikiQuickstart })
+    );
     await writeText(llmsFullPath, renderLlmsFullTxt(options.config, pages));
     await writeText(indexPath, renderDocsIndex(options.config, pages));
     files.push(llmsPath, llmsFullPath, indexPath);
@@ -105,7 +111,11 @@ export async function generateAgentArtifacts(
   return { pages, files };
 }
 
-export function renderLlmsTxt(config: DocwrightConfig, pages: DocsPage[]): string {
+export function renderLlmsTxt(
+  config: DocwrightConfig,
+  pages: DocsPage[],
+  options: { includeOpenWikiQuickstart?: boolean } = {}
+): string {
   const lines = [
     `# ${config.project.name}`,
     "",
@@ -121,7 +131,7 @@ export function renderLlmsTxt(config: DocwrightConfig, pages: DocsPage[]): strin
     )
   ];
 
-  if (config.agent.openwiki === "repo") {
+  if (options.includeOpenWikiQuickstart) {
     lines.push(
       "",
       "## Optional",

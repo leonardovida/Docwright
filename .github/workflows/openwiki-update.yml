@@ -21,7 +21,16 @@ jobs:
         with:
           node-version: "22"
       - name: Run OpenWiki
-        run: npx --yes openwiki@0.0.2 --update --print
+        id: openwiki
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OPENROUTER_API_KEY is not configured; skipping OpenWiki update."
+            echo "ran=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          npx --yes openwiki@0.0.2 --update --print
+          echo "ran=true" >> "$GITHUB_OUTPUT"
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENWIKI_MODEL_ID: z-ai/glm-5.2
@@ -29,6 +38,7 @@ jobs:
           LANGCHAIN_PROJECT: openwiki
           LANGCHAIN_TRACING_V2: "true"
       - name: Create OpenWiki update pull request
+        if: steps.openwiki.outputs.ran == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           add-paths: |

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -29,6 +29,7 @@ describe("create-docwright CLI", () => {
     expect(rootPackage.scripts["docwright:verify"]).toBeDefined();
     expect(rootPackage.devDependencies["docwright"]).not.toBe("workspace:*");
     expect(websitePackage.dependencies["docwright"]).not.toBe("workspace:*");
+    expect(websitePackage.dependencies["@mdx-js/react"]).toBe("3.1.1");
     await expect(
       readFile(path.join(rootDir, "pnpm-workspace.yaml"), "utf8")
     ).resolves.toContain('"website"');
@@ -73,5 +74,104 @@ Project-owned content.
     ).resolves.toContain("@docwright:managed");
 
     await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("sync refreshes managed docwright package scripts", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const packagePath = path.join(rootDir, "package.json");
+    const packageJson = JSON.parse(await readFile(packagePath, "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    packageJson.scripts["docwright:build"] = "echo stale";
+    await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`, "utf8");
+
+    await execFileAsync(process.execPath, [cliPath, "sync", "--cwd", rootDir]);
+
+    const syncedPackage = JSON.parse(await readFile(packagePath, "utf8")) as {
+      scripts: Record<string, string>;
+    };
+
+    expect(syncedPackage.scripts["docwright:build"]).toContain(
+      "--fail-if-no-match"
+    );
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("init adds website to an existing inline pnpm workspace", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await writeFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      `packages: []\n\noverrides:\n  example: 1.0.0\n`,
+      "utf8"
+    );
+
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const workspace = await readFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      "utf8"
+    );
+
+    expect(workspace).toContain('  - "website"');
+    expect(workspace).toContain("onlyBuiltDependencies:");
+    expect(workspace).toContain("  - core-js");
+    expect(workspace).toContain("allowBuilds:");
+    expect(workspace).toContain("  core-js: true");
+    expect(workspace).toContain("overrides:");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("init repairs pnpm build-policy placeholders", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await writeFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      `packages: []\nallowBuilds:\n  core-js: set this to true or false\n`,
+      "utf8"
+    );
+
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const workspace = await readFile(
+      path.join(rootDir, "pnpm-workspace.yaml"),
+      "utf8"
+    );
+
+    expect(workspace).toContain('  - "website"');
+    expect(workspace).toContain("  - core-js");
+    expect(workspace).toContain("  core-js: true");
+    expect(workspace).not.toContain("set this to true or false");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("init slugifies default project identifiers", async () => {
+    const parentDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const rootDir = path.join(parentDir, "My Project Docs");
+    const cliPath = path.resolve("dist/cli.js");
+
+    await mkdir(rootDir);
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const rootPackage = JSON.parse(
+      await readFile(path.join(rootDir, "package.json"), "utf8")
+    ) as { name: string };
+    const config = await readFile(path.join(rootDir, "docwright.config.ts"), "utf8");
+
+    expect(rootPackage.name).toBe("my-project-docs");
+    expect(config).toContain('projectName: "my-project-docs"');
+    expect(config).toContain('baseUrl: "/my-project-docs/"');
+    expect(config).toContain("https://github.com/OWNER/my-project-docs");
+
+    await rm(parentDir, { recursive: true, force: true });
   });
 });

@@ -214,7 +214,7 @@ async function upsertRootPackageJson(
     ? parsePackageJson(await readText(filePath), relativePath)
     : {
         "//": MANAGED_MARKER,
-        name: config.site.projectName,
+        name: packageNameFromProject(config.site.projectName),
         version: "0.1.0",
         private: true,
         type: "module",
@@ -231,7 +231,7 @@ async function upsertRootPackageJson(
   };
 
   for (const [name, command] of Object.entries(docwrightScripts)) {
-    nextPackage.scripts[name] ??= command;
+    nextPackage.scripts[name] = command;
   }
 
   if (!hasPackageDependency(nextPackage, DOCWRIGHT_PACKAGE)) {
@@ -258,16 +258,16 @@ function docwrightPackageScripts(useWorkspaceDependencies: boolean): Record<stri
     ? "pnpm build:packages && node packages/create-docwright/dist/cli.js doctor"
     : "create-docwright doctor";
   const buildCommand = useWorkspaceDependencies
-    ? "pnpm build:packages && pnpm --filter docwright-website build"
-    : "pnpm --filter docwright-website build";
+    ? "pnpm build:packages && pnpm --filter docwright-website --fail-if-no-match build"
+    : "pnpm --filter docwright-website --fail-if-no-match build";
   const startCommand = useWorkspaceDependencies
-    ? "pnpm build:packages && pnpm --filter docwright-website start"
-    : "pnpm --filter docwright-website start";
+    ? "pnpm build:packages && pnpm --filter docwright-website --fail-if-no-match start"
+    : "pnpm --filter docwright-website --fail-if-no-match start";
 
   return {
     "docwright:build": buildCommand,
     "docwright:start": startCommand,
-    "docwright:serve": "pnpm --filter docwright-website serve",
+    "docwright:serve": "pnpm --filter docwright-website --fail-if-no-match serve",
     "docwright:generate-agent-artifacts": generateCommand,
     "docwright:doctor": doctorCommand,
     "docwright:verify":
@@ -290,16 +290,41 @@ async function upsertPnpmWorkspace(
 
   const current = await readText(filePath);
 
-  if (/"website"|'website'|\bwebsite\b/u.test(current)) {
-    return;
+  const withWebsite = workspaceIncludesWebsite(current)
+    ? current
+    : current.includes("packages:")
+    ? addWebsiteWorkspacePackage(current)
+    : `${current.trimEnd()}\n\npackages:\n  - "website"\n`;
+  const next = addPnpmBuildPolicy(withWebsite);
+
+  if (next !== current) {
+    await writeText(filePath, next.endsWith("\n") ? next : `${next}\n`);
+    changed.push(relativePath);
+  }
+}
+
+function workspaceIncludesWebsite(content: string): boolean {
+  return (
+    /^\s*-\s*["']?website["']?\s*$/mu.test(content) ||
+    /^packages:\s*\[[^\]]*["']?website["']?[^\]]*\]\s*$/mu.test(content)
+  );
+}
+
+function addWebsiteWorkspacePackage(content: string): string {
+  const inlineMatch = /(^packages:\s*)\[([^\]]*)\]/mu.exec(content);
+
+  if (inlineMatch) {
+    const entries = inlineMatch[2]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/gu, ""))
+      .filter(Boolean);
+    const uniqueEntries = ["website", ...entries.filter((entry) => entry !== "website")];
+    const block = `packages:\n${uniqueEntries.map((entry) => `  - "${entry}"`).join("\n")}`;
+
+    return content.replace(inlineMatch[0], block);
   }
 
-  const next = current.includes("packages:")
-    ? current.replace(/packages:\s*\n/u, 'packages:\n  - "website"\n')
-    : `${current.trimEnd()}\n\npackages:\n  - "website"\n`;
-
-  await writeText(filePath, next.endsWith("\n") ? next : `${next}\n`);
-  changed.push(relativePath);
+  return content.replace(/packages:\s*\n/u, 'packages:\n  - "website"\n');
 }
 
 function defaultPnpmWorkspace(): string {
@@ -312,6 +337,82 @@ onlyBuiltDependencies:
 allowBuilds:
   core-js: true
 `;
+}
+
+function addPnpmBuildPolicy(content: string): string {
+  return upsertTopLevelMapBoolean(
+    upsertTopLevelListItem(content, "onlyBuiltDependencies", "core-js"),
+    "allowBuilds",
+    "core-js",
+    true
+  );
+}
+
+function upsertTopLevelListItem(content: string, key: string, value: string): string {
+  const inlinePattern = new RegExp(`^${escapeRegExp(key)}:\\s*\\[([^\\]]*)\\]\\s*$`, "mu");
+  const inlineMatch = inlinePattern.exec(content);
+
+  if (inlineMatch) {
+    const values = inlineMatch[1]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/gu, ""))
+      .filter(Boolean);
+
+    if (values.includes(value)) {
+      return content;
+    }
+
+    return content.replace(
+      inlineMatch[0],
+      `${key}:\n${[value, ...values].map((entry) => `  - ${entry}`).join("\n")}`
+    );
+  }
+
+  const blockPattern = new RegExp(
+    `(^${escapeRegExp(key)}:\\s*\\n)((?:^[ \\t]+-\\s*.*\\n?)*)`,
+    "mu"
+  );
+  const blockMatch = blockPattern.exec(content);
+
+  if (!blockMatch) {
+    return `${content.trimEnd()}\n\n${key}:\n  - ${value}\n`;
+  }
+
+  if (new RegExp(`^[ \\t]+-\\s*["']?${escapeRegExp(value)}["']?\\s*$`, "mu").test(blockMatch[2])) {
+    return content;
+  }
+
+  return content.replace(blockMatch[0], `${blockMatch[1]}  - ${value}\n${blockMatch[2]}`);
+}
+
+function upsertTopLevelMapBoolean(
+  content: string,
+  key: string,
+  itemKey: string,
+  value: boolean
+): string {
+  const blockPattern = new RegExp(
+    `(^${escapeRegExp(key)}:\\s*\\n)((?:^[ \\t]+[^\\n]*\\n?)*)`,
+    "mu"
+  );
+  const blockMatch = blockPattern.exec(content);
+  const rendered = value ? "true" : "false";
+
+  if (!blockMatch) {
+    return `${content.trimEnd()}\n\n${key}:\n  ${itemKey}: ${rendered}\n`;
+  }
+
+  const itemPattern = new RegExp(
+    `^([ \\t]+${escapeRegExp(itemKey)}:\\s*).*$`,
+    "mu"
+  );
+
+  if (itemPattern.test(blockMatch[2])) {
+    const updatedBlock = blockMatch[2].replace(itemPattern, `$1${rendered}`);
+    return content.replace(blockMatch[0], `${blockMatch[1]}${updatedBlock}`);
+  }
+
+  return content.replace(blockMatch[0], `${blockMatch[1]}  ${itemKey}: ${rendered}\n${blockMatch[2]}`);
 }
 
 function parsePackageJson(
@@ -353,6 +454,7 @@ function hasPackageDependency(
 
 export function defaultConfigFile(projectName: string): string {
   const title = titleCase(projectName);
+  const projectSlug = packageNameFromProject(projectName);
 
   return `import { defineDocwrightConfig } from "docwright";
 
@@ -360,15 +462,15 @@ export default defineDocwrightConfig({
   project: {
     name: "${title}",
     tagline: "Documentation for ${title}.",
-    repoUrl: "https://github.com/OWNER/${projectName}",
-    docsUrl: "https://OWNER.github.io/${projectName}",
+    repoUrl: "https://github.com/OWNER/${projectSlug}",
+    docsUrl: "https://OWNER.github.io/${projectSlug}",
     license: "MIT"
   },
   site: {
     organizationName: "OWNER",
-    projectName: "${projectName}",
-    baseUrl: "/${projectName}/",
-    editUrl: "https://github.com/OWNER/${projectName}/edit/main/"
+    projectName: "${projectSlug}",
+    baseUrl: "/${projectSlug}/",
+    editUrl: "https://github.com/OWNER/${projectSlug}/edit/main/"
   },
   search: {
     provider: "local"
@@ -461,6 +563,9 @@ async function upsertAgentsBlock(
   changed: string[]
 ): Promise<void> {
   const filePath = path.join(rootDir, "AGENTS.md");
+  const hasOpenWikiQuickstart =
+    config.agent.openwiki === "repo" &&
+    (await pathExists(path.join(rootDir, "openwiki/quickstart.md")));
   const start = "<!-- docwright:start -->";
   const end = "<!-- docwright:end -->";
   const block = `${start}
@@ -472,7 +577,7 @@ Canonical documentation lives in \`docs/\`. Start with:
 - [For agents](docs/for-agents.md)
 - [LLM index](llms.txt)
 - [Generated docs index](docs-index.json)
-${config.agent.openwiki === "repo" ? "- [OpenWiki quickstart](openwiki/quickstart.md)\n" : ""}
+${hasOpenWikiQuickstart ? "- [OpenWiki quickstart](openwiki/quickstart.md)\n" : ""}
 Run \`pnpm docwright:doctor\` before changing documentation infrastructure.
 ${end}`;
   const current = (await pathExists(filePath)) ? await readText(filePath) : "";
@@ -501,8 +606,8 @@ function websitePackageJson(docwrightDependencyRange: string): string {
     "@docusaurus/core": "3.10.1",
     "@docusaurus/preset-classic": "3.10.1",
     "@easyops-cn/docusaurus-search-local": "0.55.2",
+    "@mdx-js/react": "3.1.1",
     "docwright": "${docwrightDependencyRange}",
-    "docusaurus-plugin-llms": "0.4.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
@@ -775,7 +880,16 @@ jobs:
         with:
           node-version: "22"
       - name: Run OpenWiki
-        run: npx --yes openwiki@0.0.2 --update --print
+        id: openwiki
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OPENROUTER_API_KEY is not configured; skipping OpenWiki update."
+            echo "ran=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          npx --yes openwiki@0.0.2 --update --print
+          echo "ran=true" >> "$GITHUB_OUTPUT"
         env:
           OPENROUTER_API_KEY: \${{ secrets.OPENROUTER_API_KEY }}
           OPENWIKI_MODEL_ID: z-ai/glm-5.2
@@ -783,6 +897,7 @@ jobs:
           LANGCHAIN_PROJECT: openwiki
           LANGCHAIN_TRACING_V2: "true"
       - name: Create OpenWiki update pull request
+        if: steps.openwiki.outputs.ran == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           add-paths: |
@@ -1121,4 +1236,15 @@ function titleCase(value: string): string {
     .filter(Boolean)
     .map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`)
     .join(" ");
+}
+
+function packageNameFromProject(value: string): string {
+  const slug = value
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .replace(/^[._]+/u, "");
+
+  return slug || "docwright-site";
 }
