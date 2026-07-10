@@ -8,6 +8,7 @@ export type DocsPage = {
   relativePath: string;
   mirrorPath: string;
   routePath: string;
+  pageUrl: string;
   markdownUrl: string;
   title: string;
   description: string;
@@ -35,6 +36,11 @@ export async function collectDocsPages(
   config: DocwrightConfig
 ): Promise<DocsPage[]> {
   const docsDir = path.join(rootDir, "docs");
+
+  if (!(await pathExists(docsDir))) {
+    throw new Error(`Canonical docs directory not found: ${docsDir}`);
+  }
+
   const files = await listFilesRecursive(docsDir, (filePath) => {
     const name = path.basename(filePath);
     return DOC_EXTENSIONS.has(path.extname(filePath)) && !name.startsWith("_");
@@ -61,6 +67,7 @@ export async function collectDocsPages(
         relativePath,
         mirrorPath,
         routePath,
+        pageUrl: joinUrl(config.project.docsUrl, routePath),
         markdownUrl: joinUrl(config.project.docsUrl, mirrorPath),
         title,
         description,
@@ -116,6 +123,13 @@ export async function generateAgentArtifacts(
     }
   }
 
+  if (includeOpenWikiQuickstart && !outDirIsRoot) {
+    const openWikiSource = path.join(options.rootDir, "openwiki/quickstart.md");
+    const openWikiOutput = path.join(outDir, "openwiki/quickstart.md");
+    await writeText(openWikiOutput, await readText(openWikiSource));
+    files.push(openWikiOutput);
+  }
+
   return { pages, files };
 }
 
@@ -129,13 +143,15 @@ export function renderLlmsTxt(
     "",
     `> ${config.project.tagline}`,
     "",
-    "This file is a curated index for agents and LLM-backed tools. The human-authored docs live in `docs/`; generated Markdown mirrors are available at the linked `.md` URLs.",
+    config.agent.markdownMirrors
+      ? "This file is a curated index for agents and LLM-backed tools. The human-authored docs live in `docs/`; generated Markdown mirrors are available at the linked `.md` URLs."
+      : "This file is a curated index for agents and LLM-backed tools. The human-authored docs live in `docs/`; the links below point to the public documentation pages.",
     "",
     "## Docs",
     "",
     ...pages.map(
       (page) =>
-        `- [${page.title}](${page.markdownUrl}): ${page.description || "Documentation page."}`
+        `- [${page.title}](${config.agent.markdownMirrors ? page.markdownUrl : page.pageUrl}): ${page.description || "Documentation page."}`
     )
   ];
 
@@ -160,7 +176,7 @@ export function renderLlmsFullTxt(
 ): string {
   const pageContent = pages
     .map((page) => {
-      const sourceLine = `Source: ${page.markdownUrl}`;
+      const sourceLine = `Source: ${config.agent.markdownMirrors ? page.markdownUrl : page.pageUrl}`;
       return `${sourceLine}\n\n${page.body.trim()}`;
     })
     .join("\n\n---\n\n");
@@ -191,8 +207,13 @@ export function renderDocsIndex(
       description: page.description,
       sourcePath: `docs/${page.relativePath}`,
       routePath: page.routePath,
-      markdownPath: page.mirrorPath,
-      markdownUrl: page.markdownUrl,
+      url: page.pageUrl,
+      ...(config.agent.markdownMirrors
+        ? {
+            markdownPath: page.mirrorPath,
+            markdownUrl: page.markdownUrl
+          }
+        : {}),
       tags: page.tags
     }))
   };
@@ -267,11 +288,7 @@ function normalizeMarkdownBody(
   title: string,
   description: string
 ): string {
-  const withoutMdxImports = content
-    .split("\n")
-    .filter((line) => !/^\s*(import|export)\s/u.test(line))
-    .join("\n")
-    .trim();
+  const withoutMdxImports = stripTopLevelMdxStatements(content).trim();
   const hasH1 = /^#\s+/mu.test(withoutMdxImports);
   const prelude = [`# ${title}`];
 
@@ -284,6 +301,32 @@ function normalizeMarkdownBody(
   }
 
   return `${prelude.join("\n")}\n\n${withoutMdxImports}`.trim();
+}
+
+function stripTopLevelMdxStatements(content: string): string {
+  const lines = content.split("\n");
+  let fence: { marker: string; length: number } | undefined;
+
+  return lines
+    .filter((line) => {
+      const fenceMatch = /^\s*(`{3,}|~{3,})/u.exec(line);
+
+      if (fenceMatch) {
+        const sequence = fenceMatch[1];
+        const marker = sequence[0] ?? "";
+
+        if (!fence) {
+          fence = { marker, length: sequence.length };
+        } else if (marker === fence.marker && sequence.length >= fence.length) {
+          fence = undefined;
+        }
+
+        return true;
+      }
+
+      return Boolean(fence) || !/^\s*(import|export)\s/u.test(line);
+    })
+    .join("\n");
 }
 
 function injectDescriptionAfterH1(content: string, description: string): string {

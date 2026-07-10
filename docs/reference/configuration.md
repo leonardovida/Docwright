@@ -10,7 +10,9 @@ tags: [configuration, reference]
 Each repository defines `docwright.config.ts`:
 
 ```ts
+import { defineDocwrightConfig } from "docwright";
 
+export default defineDocwrightConfig({
   project: { name, tagline, repoUrl, docsUrl, license },
   site: { organizationName, projectName, baseUrl, editUrl },
   search: { provider: "local" },

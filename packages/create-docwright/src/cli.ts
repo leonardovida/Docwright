@@ -8,7 +8,6 @@ import {
   defaultConfigFile,
   defineDocwrightConfig,
   generateAgentArtifacts,
-  normalizeDocwrightConfig,
   runDoctor,
   scaffoldDocwright,
   type DocwrightConfig
@@ -132,7 +131,7 @@ async function loadConfig(cwd: string): Promise<DocwrightConfig> {
       throw new Error(`${candidate} did not export a Docwright config.`);
     }
 
-    return normalizeDocwrightConfig(defineDocwrightConfig(config));
+    return defineDocwrightConfig(config);
   }
 
   throw new Error(

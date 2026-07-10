@@ -20,40 +20,54 @@ html[data-theme="dark"] {
   --ifm-color-primary: #68c2bd;
 }
 
-.hero {
-  background: linear-gradient(135deg, #f7fbfb 0%, #eef6f2 52%, #f7f2e8 100%);
-  color: #17202a;
-  padding: 5rem 0 4rem;
+.docwright-home-intro {
+  background: var(--ifm-color-emphasis-100);
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  padding: 4rem 0 3.5rem;
 }
 
-html[data-theme="dark"] .hero {
-  background: linear-gradient(135deg, #0b1220 0%, #102729 54%, #202036 100%);
-  color: #f8fafc;
-}
-
-.hero__title {
+.docwright-home-intro h1 {
+  font-size: 3.5rem;
   letter-spacing: 0;
+  margin-bottom: 0.75rem;
+}
+
+.docwright-home-intro p {
+  font-size: 1.2rem;
+  max-width: 720px;
 }
 
 .button.button--primary {
   font-weight: 680;
 }
 
+html[data-theme="dark"] .button.button--primary {
+  color: var(--ifm-background-color);
+}
+
 .docwright-home-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 }
 
-.docwright-home-card {
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 8px;
-  padding: 1.25rem;
-  background: var(--ifm-card-background-color);
+.docwright-home-section {
+  border-top: 2px solid var(--ifm-color-primary);
+  padding-top: 1rem;
 }
 
-.docwright-home-card h2 {
+.docwright-home-section h2 {
   font-size: 1.05rem;
   margin-bottom: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .docwright-home-intro {
+    padding: 2.75rem 0 2.5rem;
+  }
+
+  .docwright-home-intro h1 {
+    font-size: 2.5rem;
+  }
 }

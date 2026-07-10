@@ -53,6 +53,21 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
       }
     },
     staticDirectories: ["static"],
+    headTags: [
+      {
+        tagName: "script",
+        attributes: { type: "application/ld+json" },
+        innerHTML: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareSourceCode",
+          name: config.project.name,
+          description: config.project.tagline,
+          codeRepository: config.project.repoUrl,
+          license: `${config.project.repoUrl}/blob/main/LICENSE`,
+          url: config.project.docsUrl
+        })
+      }
+    ],
     presets: [
       [
         "classic",
@@ -61,7 +76,8 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
             path: "../docs",
             routeBasePath: "docs",
             sidebarPath: "./sidebars.ts",
-            editUrl: config.site.editUrl,
+            editUrl: ({ docPath }: { docPath: string }) =>
+              docsEditUrl(config, docPath),
             showLastUpdateAuthor: false,
             showLastUpdateTime: false
           },
@@ -80,6 +96,12 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
           }
         }
       ]
+    ],
+    themes: [
+      "@docusaurus/theme-mermaid",
+      ...(config.search.provider === "algolia"
+        ? ["@docusaurus/theme-search-algolia"]
+        : [])
     ],
     plugins,
     themeConfig: {
@@ -168,6 +190,13 @@ function docusaurusUrl(config: DocwrightConfig): string {
   return docsUrl.toString().replace(/\/$/u, "");
 }
 
+function docsEditUrl(config: DocwrightConfig, docPath: string): string {
+  const base = config.site.editUrl.replace(/\/+$/u, "");
+  const relativePath = docPath.replaceAll("\\", "/").replace(/^\/+/, "");
+
+  return `${base}/docs/${relativePath}`;
+}
+
 export function createDocwrightSidebars() {
   return {
     docsSidebar: [
@@ -205,16 +234,16 @@ export function createDocwrightSidebars() {
 function docwrightArtifactsPlugin(config: DocwrightConfig) {
   return function docwrightAgentArtifactsPlugin(_context: LoadContext): Plugin {
     return {
-    name: "docwright-agent-artifacts",
-    async postBuild({ outDir, siteDir }) {
-      const rootDir = path.resolve(siteDir, "..");
-      await generateAgentArtifacts({
-        rootDir,
-        outDir,
-        config,
-        includeMarkdownMirrors: config.agent.markdownMirrors
-      });
-    }
-  };
+      name: "docwright-agent-artifacts",
+      async postBuild({ outDir, siteDir }) {
+        const rootDir = path.resolve(siteDir, "..");
+        await generateAgentArtifacts({
+          rootDir,
+          outDir,
+          config,
+          includeMarkdownMirrors: config.agent.markdownMirrors
+        });
+      }
+    };
   };
 }

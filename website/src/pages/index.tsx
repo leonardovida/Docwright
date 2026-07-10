@@ -2,28 +2,31 @@
 import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
 
-const cards = [
+const projectName = "Docwright";
+const projectTagline = "Reusable Docusaurus defaults for OSS docs that work for humans and agents.";
+
+const sections = [
   {
-    title: "Reusable Defaults",
-    body: "Shared Docusaurus configuration, style, search, metadata, workflows, and validation."
+    title: "Start Here",
+    body: "Install the project and complete a first working example."
   },
   {
-    title: "Agent-Readable Docs",
-    body: "Generated llms.txt, llms-full.txt, Markdown mirrors, and docs-index.json from canonical docs."
+    title: "Guides",
+    body: "Follow task-oriented documentation for common project workflows."
   },
   {
-    title: "Safe Sync",
-    body: "Managed files update cleanly while repository-specific docs stay owned by each project."
+    title: "For Agents",
+    body: "Use llms.txt and docs-index.json to discover concise, machine-readable project context."
   }
 ];
 
 export default function Home() {
   return (
-    <Layout title="Docwright" description="Reusable Docusaurus defaults for OSS docs that work for humans and agents.">
-      <header className="hero">
+    <Layout title={projectName} description={projectTagline}>
+      <header className="docwright-home-intro">
         <div className="container">
-          <h1 className="hero__title">Docwright</h1>
-          <p className="hero__subtitle">Reusable Docusaurus defaults for OSS docs that work for humans and agents.</p>
+          <h1>{projectName}</h1>
+          <p>{projectTagline}</p>
           <div>
             <Link className="button button--primary button--lg" to="/docs/">
               Read the docs
@@ -33,10 +36,10 @@ export default function Home() {
       </header>
       <main className="container margin-vert--xl">
         <div className="docwright-home-grid">
-          {cards.map((card) => (
-            <section className="docwright-home-card" key={card.title}>
-              <h2>{card.title}</h2>
-              <p>{card.body}</p>
+          {sections.map((section) => (
+            <section className="docwright-home-section" key={section.title}>
+              <h2>{section.title}</h2>
+              <p>{section.body}</p>
             </section>
           ))}
         </div>

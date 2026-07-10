@@ -5,11 +5,9 @@ import matter from "gray-matter";
 import {
   collectDocsPages,
   generateAgentArtifacts,
-  renderDocsIndex,
-  renderLlmsFullTxt,
   renderLlmsTxt
 } from "./agent-artifacts.js";
-import { DocwrightConfig } from "./config.js";
+import { DocwrightConfig, getDocwrightConfigErrors } from "./config.js";
 import { listFilesRecursive, pathExists, readText } from "./fs.js";
 
 export type DoctorOptions = {
@@ -28,6 +26,13 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
   const docsDir = path.join(options.rootDir, "docs");
   const hasDocsDir = await pathExists(docsDir);
 
+  const configErrors = getDocwrightConfigErrors(options.config);
+  errors.push(...configErrors);
+
+  if (configErrors.length > 0) {
+    return { errors, warnings };
+  }
+
   if (!(await pathExists(path.join(docsDir, "index.md")))) {
     errors.push("docs/index.md is required.");
   }
@@ -44,7 +49,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
     errors.push("docs/ directory is required.");
   }
 
-  validateGeneratedArtifacts(options.rootDir, options.config, pages, errors);
+  validateGeneratedArtifacts(options.config, pages, errors);
   if (hasDocsDir) {
     await validateGeneratedArtifactsCurrent(options.rootDir, options.config, errors);
   }
@@ -53,7 +58,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
     await validateOpenWikiWorkflow(options.rootDir, errors);
   }
 
-  await validateBuildOutputIfPresent(options.rootDir, warnings);
+  await validateBuildOutputIfPresent(options.rootDir, options.config, warnings);
 
   return { errors, warnings };
 }
@@ -63,26 +68,6 @@ function validateConfig(
   errors: string[],
   warnings: string[]
 ): void {
-  if (config.search.provider === "algolia") {
-    const algolia = config.search.algolia;
-
-    if (!algolia.appId || !algolia.apiKey || !algolia.indexName) {
-      errors.push(
-        "search.provider is 'algolia', so appId, apiKey, and indexName are required."
-      );
-    }
-  }
-
-  for (const [field, value] of [
-    ["project.repoUrl", config.project.repoUrl],
-    ["project.docsUrl", config.project.docsUrl],
-    ["site.editUrl", config.site.editUrl]
-  ] as const) {
-    if (!isHttpUrl(value)) {
-      errors.push(`${field} must be an absolute http(s) URL.`);
-    }
-  }
-
   for (const [field, value] of [
     ["project.repoUrl", config.project.repoUrl],
     ["project.docsUrl", config.project.docsUrl],
@@ -92,15 +77,6 @@ function validateConfig(
     if (/\bOWNER\b/u.test(value)) {
       warnings.push(`${field} still contains the generated OWNER placeholder.`);
     }
-  }
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
   }
 }
 
@@ -152,7 +128,7 @@ async function validateMarkdownLinks(
 
   for (const filePath of files) {
     const raw = await readText(filePath);
-    const searchableMarkdown = stripFencedCodeBlocks(raw);
+    const searchableMarkdown = stripMarkdownCode(raw);
     const relativePath = path.relative(docsDir, filePath).replaceAll(path.sep, "/");
     const linkPattern = /!?\[[^\]]+\]\(([^)]+)\)/gu;
 
@@ -194,11 +170,13 @@ async function validateMarkdownLinks(
   }
 }
 
-function stripFencedCodeBlocks(markdown: string): string {
-  return markdown.replace(
+function stripMarkdownCode(markdown: string): string {
+  const withoutFences = markdown.replace(
     /(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)/gu,
     "\n"
   );
+
+  return withoutFences.replace(/(`+)[\s\S]*?\1/gu, "");
 }
 
 function parseMarkdownLinkTarget(rawTarget: string): string {
@@ -221,7 +199,6 @@ function isExternalOrAbsoluteLink(linkTarget: string): boolean {
 }
 
 function validateGeneratedArtifacts(
-  rootDir: string,
   config: DocwrightConfig,
   pages: Awaited<ReturnType<typeof collectDocsPages>>,
   errors: string[]
@@ -239,8 +216,6 @@ function validateGeneratedArtifacts(
   if (!llms.startsWith(`# ${config.project.name}\n\n> `)) {
     errors.push("Generated llms.txt is malformed.");
   }
-
-  void rootDir;
 }
 
 async function validateGeneratedArtifactsCurrent(
@@ -318,6 +293,7 @@ async function validateOpenWikiWorkflow(
 
 async function validateBuildOutputIfPresent(
   rootDir: string,
+  config: DocwrightConfig,
   warnings: string[]
 ): Promise<void> {
   const buildDir = path.join(rootDir, "website/build");
@@ -327,7 +303,10 @@ async function validateBuildOutputIfPresent(
     return;
   }
 
-  const expected = ["sitemap.xml", "llms.txt", "llms-full.txt", "docs-index.json"];
+  const expected = [
+    "sitemap.xml",
+    ...(config.agent.llms ? ["llms.txt", "llms-full.txt", "docs-index.json"] : [])
+  ];
 
   for (const fileName of expected) {
     if (!(await pathExists(path.join(buildDir, fileName)))) {
@@ -335,6 +314,3 @@ async function validateBuildOutputIfPresent(
     }
   }
 }
-
-void renderDocsIndex;
-void renderLlmsFullTxt;

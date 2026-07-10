@@ -30,6 +30,11 @@ describe("create-docwright CLI", () => {
     expect(rootPackage.devDependencies["docwright"]).not.toBe("workspace:*");
     expect(websitePackage.dependencies["docwright"]).not.toBe("workspace:*");
     expect(websitePackage.dependencies["@mdx-js/react"]).toBe("3.1.1");
+    expect(websitePackage.dependencies["@docusaurus/theme-mermaid"]).toBe("3.10.1");
+    expect(websitePackage.dependencies["@docusaurus/theme-search-algolia"]).toBe(
+      "3.10.1"
+    );
+    expect(websitePackage.dependencies["@mermaid-js/layout-elk"]).toBe("0.1.9");
     await expect(
       readFile(path.join(rootDir, "pnpm-workspace.yaml"), "utf8")
     ).resolves.toContain('"website"');
@@ -124,6 +129,9 @@ Project-owned content.
     expect(workspace).toContain("  - core-js");
     expect(workspace).toContain("allowBuilds:");
     expect(workspace).toContain("  core-js: true");
+    expect(workspace).toContain("overrides:");
+    expect(workspace).toContain("  serialize-javascript: 7.0.5");
+    expect(workspace).toContain("  uuid: 11.1.1");
     expect(workspace).toContain("overrides:");
 
     await rm(rootDir, { recursive: true, force: true });
@@ -223,6 +231,56 @@ Project-owned content.
     expect(config).toContain('organizationName: "octo-org"');
     expect(config).toContain('projectName: "CaseRepo"');
     expect(config).toContain('baseUrl: "/CaseRepo/"');
+    await expect(
+      readFile(path.join(rootDir, "docs/index.md"), "utf8")
+    ).resolves.toContain('title: "CaseRepo"');
+    await expect(
+      readFile(path.join(rootDir, "docs/for-agents.md"), "utf8")
+    ).resolves.not.toContain("packages/docwright/src");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("escapes project text in the managed homepage", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await writeFile(
+      path.join(rootDir, "docwright.config.ts"),
+      `export default {
+  project: {
+    name: 'Acme "Docs"',
+    tagline: 'Fast <docs> & "safe" defaults.',
+    repoUrl: "https://github.com/acme/docs",
+    docsUrl: "https://acme.github.io/docs",
+    license: "MIT"
+  },
+  site: {
+    organizationName: "acme",
+    projectName: "docs",
+    baseUrl: "/docs/",
+    editUrl: "https://github.com/acme/docs/edit/main/"
+  },
+  search: { provider: "local" },
+  agent: { llms: true, markdownMirrors: true, openwiki: "off" },
+  docs: { versioning: "off", api: "none" }
+};
+`,
+      "utf8"
+    );
+
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const homePage = await readFile(
+      path.join(rootDir, "website/src/pages/index.tsx"),
+      "utf8"
+    );
+
+    expect(homePage).toContain('const projectName = "Acme \\"Docs\\"";');
+    expect(homePage).toContain(
+      'const projectTagline = "Fast <docs> & \\"safe\\" defaults.";'
+    );
+    expect(homePage).toContain("<h1>{projectName}</h1>");
 
     await rm(rootDir, { recursive: true, force: true });
   });

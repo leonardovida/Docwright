@@ -4,6 +4,25 @@
   "type": "module",
   "description": "Shared Docusaurus defaults and agent artifact tooling for OSS documentation.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leonardovida/Docwright.git",
+    "directory": "packages/docwright"
+  },
+  "homepage": "https://leonardovida.github.io/Docwright/",
+  "bugs": "https://github.com/leonardovida/Docwright/issues",
+  "keywords": [
+    "docusaurus",
+    "documentation",
+    "llms.txt",
+    "open-source"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -23,6 +42,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm build",
     "test": "vitest run"
   },
   "dependencies": {

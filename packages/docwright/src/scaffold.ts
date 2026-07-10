@@ -351,15 +351,29 @@ onlyBuiltDependencies:
   - core-js
 allowBuilds:
   core-js: true
+
+overrides:
+  serialize-javascript: 7.0.5
+  uuid: 11.1.1
 `;
 }
 
 function addPnpmBuildPolicy(content: string): string {
-  return upsertTopLevelMapBoolean(
-    upsertTopLevelListItem(content, "onlyBuiltDependencies", "core-js"),
-    "allowBuilds",
-    "core-js",
-    true
+  return upsertTopLevelMapValue(
+    upsertTopLevelMapValue(
+      upsertTopLevelMapBoolean(
+        upsertTopLevelListItem(content, "onlyBuiltDependencies", "core-js"),
+        "allowBuilds",
+        "core-js",
+        true
+      ),
+      "overrides",
+      "serialize-javascript",
+      "7.0.5"
+    ),
+    "overrides",
+    "uuid",
+    "11.1.1"
   );
 }
 
@@ -406,15 +420,23 @@ function upsertTopLevelMapBoolean(
   itemKey: string,
   value: boolean
 ): string {
+  return upsertTopLevelMapValue(content, key, itemKey, value ? "true" : "false");
+}
+
+function upsertTopLevelMapValue(
+  content: string,
+  key: string,
+  itemKey: string,
+  value: string
+): string {
   const blockPattern = new RegExp(
     `(^${escapeRegExp(key)}:\\s*\\n)((?:^[ \\t]+[^\\n]*\\n?)*)`,
     "mu"
   );
   const blockMatch = blockPattern.exec(content);
-  const rendered = value ? "true" : "false";
 
   if (!blockMatch) {
-    return `${content.trimEnd()}\n\n${key}:\n  ${itemKey}: ${rendered}\n`;
+    return `${content.trimEnd()}\n\n${key}:\n  ${itemKey}: ${value}\n`;
   }
 
   const itemPattern = new RegExp(
@@ -423,11 +445,11 @@ function upsertTopLevelMapBoolean(
   );
 
   if (itemPattern.test(blockMatch[2])) {
-    const updatedBlock = blockMatch[2].replace(itemPattern, `$1${rendered}`);
+    const updatedBlock = blockMatch[2].replace(itemPattern, `$1${value}`);
     return content.replace(blockMatch[0], `${blockMatch[1]}${updatedBlock}`);
   }
 
-  return content.replace(blockMatch[0], `${blockMatch[1]}  ${itemKey}: ${rendered}\n${blockMatch[2]}`);
+  return content.replace(blockMatch[0], `${blockMatch[1]}  ${itemKey}: ${value}\n${blockMatch[2]}`);
 }
 
 function parsePackageJson(
@@ -631,7 +653,10 @@ function websitePackageJson(docwrightDependencyRange: string): string {
   "dependencies": {
     "@docusaurus/core": "3.10.1",
     "@docusaurus/preset-classic": "3.10.1",
+    "@docusaurus/theme-mermaid": "3.10.1",
+    "@docusaurus/theme-search-algolia": "3.10.1",
     "@easyops-cn/docusaurus-search-local": "0.55.2",
+    "@mermaid-js/layout-elk": "0.1.9",
     "@mdx-js/react": "3.1.1",
     "docwright": "${docwrightDependencyRange}",
     "react": "18.3.1",
@@ -686,73 +711,93 @@ html[data-theme="dark"] {
   --ifm-color-primary: #68c2bd;
 }
 
-.hero {
-  background: linear-gradient(135deg, #f7fbfb 0%, #eef6f2 52%, #f7f2e8 100%);
-  color: #17202a;
-  padding: 5rem 0 4rem;
+.docwright-home-intro {
+  background: var(--ifm-color-emphasis-100);
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  padding: 4rem 0 3.5rem;
 }
 
-html[data-theme="dark"] .hero {
-  background: linear-gradient(135deg, #0b1220 0%, #102729 54%, #202036 100%);
-  color: #f8fafc;
-}
-
-.hero__title {
+.docwright-home-intro h1 {
+  font-size: 3.5rem;
   letter-spacing: 0;
+  margin-bottom: 0.75rem;
+}
+
+.docwright-home-intro p {
+  font-size: 1.2rem;
+  max-width: 720px;
 }
 
 .button.button--primary {
   font-weight: 680;
 }
 
+html[data-theme="dark"] .button.button--primary {
+  color: var(--ifm-background-color);
+}
+
 .docwright-home-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 }
 
-.docwright-home-card {
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 8px;
-  padding: 1.25rem;
-  background: var(--ifm-card-background-color);
+.docwright-home-section {
+  border-top: 2px solid var(--ifm-color-primary);
+  padding-top: 1rem;
 }
 
-.docwright-home-card h2 {
+.docwright-home-section h2 {
   font-size: 1.05rem;
   margin-bottom: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .docwright-home-intro {
+    padding: 2.75rem 0 2.5rem;
+  }
+
+  .docwright-home-intro h1 {
+    font-size: 2.5rem;
+  }
 }
 `;
 }
 
 function homePage(config: DocwrightConfig): string {
+  const projectName = JSON.stringify(config.project.name);
+  const projectTagline = JSON.stringify(config.project.tagline);
+
   return `// ${MANAGED_MARKER}
 import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
 
-const cards = [
+const projectName = ${projectName};
+const projectTagline = ${projectTagline};
+
+const sections = [
   {
-    title: "Reusable Defaults",
-    body: "Shared Docusaurus configuration, style, search, metadata, workflows, and validation."
+    title: "Start Here",
+    body: "Install the project and complete a first working example."
   },
   {
-    title: "Agent-Readable Docs",
-    body: "Generated llms.txt, llms-full.txt, Markdown mirrors, and docs-index.json from canonical docs."
+    title: "Guides",
+    body: "Follow task-oriented documentation for common project workflows."
   },
   {
-    title: "Safe Sync",
-    body: "Managed files update cleanly while repository-specific docs stay owned by each project."
+    title: "For Agents",
+    body: "Use llms.txt and docs-index.json to discover concise, machine-readable project context."
   }
 ];
 
 export default function Home() {
   return (
-    <Layout title="${config.project.name}" description="${config.project.tagline}">
-      <header className="hero">
+    <Layout title={projectName} description={projectTagline}>
+      <header className="docwright-home-intro">
         <div className="container">
-          <h1 className="hero__title">${config.project.name}</h1>
-          <p className="hero__subtitle">${config.project.tagline}</p>
+          <h1>{projectName}</h1>
+          <p>{projectTagline}</p>
           <div>
             <Link className="button button--primary button--lg" to="/docs/">
               Read the docs
@@ -762,10 +807,10 @@ export default function Home() {
       </header>
       <main className="container margin-vert--xl">
         <div className="docwright-home-grid">
-          {cards.map((card) => (
-            <section className="docwright-home-card" key={card.title}>
-              <h2>{card.title}</h2>
-              <p>{card.body}</p>
+          {sections.map((section) => (
+            <section className="docwright-home-section" key={section.title}>
+              <h2>{section.title}</h2>
+              <p>{section.body}</p>
             </section>
           ))}
         </div>
@@ -941,52 +986,48 @@ jobs:
 }
 
 function docsIndex(config: DocwrightConfig): string {
+  const name = config.project.name;
+
   return `---
-title: Docwright
-description: Overview of the reusable OSS documentation toolkit and its default documentation architecture.
+title: ${JSON.stringify(name)}
+description: ${JSON.stringify(config.project.tagline)}
 sidebar_position: 1
-tags: [overview, docusaurus, agents]
+tags: [overview]
 ---
 
-# Docwright
+# ${name}
 
-Docwright gives open source repositories a shared documentation foundation built on Docusaurus. The goal is to keep each project focused on its own documentation while reusing strong defaults for navigation, style, search, SEO, generated agent artifacts, workflows, and validation.
+${config.project.tagline}
 
-Use this site to understand the template, adopt it in a repository, and maintain it safely across many projects.
+Use this site to install ${name}, complete a first workflow, find reference material, and understand how to contribute.
 
 ## Where To Start
 
-- [Install the toolkit](./start-here/install.md)
-- [Create a docs site](./start-here/quickstart.md)
-- [Adopt it in an existing repository](./guides/adopt-in-repo.md)
-- [Configure project settings](./reference/configuration.md)
+- [Install ${name}](./start-here/install.md)
+- [Complete the quickstart](./start-here/quickstart.md)
+- [Maintain the documentation](./guides/adopt-in-repo.md)
+- [Configure the documentation site](./reference/configuration.md)
 - [Read the agent notes](./for-agents.md)
 
-## What It Provides
+## Project
 
-- A shared Docusaurus v3 configuration with local search by default.
-- A syncable ` + "`website/`" + ` shell that keeps ` + "`docs/`" + ` as the canonical source.
-- Generated ` + "`llms.txt`" + `, ` + "`llms-full.txt`" + `, Markdown mirrors, and ` + "`docs-index.json`" + `.
-- Optional OpenWiki update workflow for supplemental generated agent context.
-- CI validation for metadata, links, generated artifacts, and workflow rules.
-
-## Current Dogfood Config
-
-This repository publishes itself as ${config.project.name} at ${config.project.docsUrl}.
+Source code, releases, and issue tracking are available in the [${name} repository](${config.project.repoUrl}).
 `;
 }
 
 function installDoc(config: DocwrightConfig): string {
   return `---
 title: Install
-description: Install the Docwright workspace dependencies and verify the local toolkit.
+description: Install ${config.project.name} and verify the local setup.
 sidebar_position: 2
 tags: [install, pnpm]
 ---
 
 # Install
 
-Use Node 22 and pnpm.
+Project-specific installation commands belong on this page. Until they are documented here, use the installation instructions in the [repository README](${config.project.repoUrl}#readme).
+
+For documentation infrastructure work, use Node 22 and pnpm:
 
 \`\`\`sh
 pnpm install
@@ -995,7 +1036,7 @@ pnpm docwright:verify
 
 The verify command regenerates agent artifacts, validates the repository with the doctor, and builds the Docusaurus site.
 
-The dogfood site is configured for ${config.project.docsUrl}.
+The documentation site is configured for ${config.project.docsUrl}.
 `;
 }
 
@@ -1056,7 +1097,7 @@ Start by treating existing Markdown docs as source material, not disposable temp
 5. Run ` + "`pnpm docwright:doctor`" + ` and fix missing front matter, unstable paths, and broken links.
 6. Run ` + "`pnpm docwright:build`" + ` and inspect the generated site.
 
-For a project already using Docusaurus, keep its authored pages and replace only infrastructure that is now managed by ${config.project.name}.
+For a project already using Docusaurus, keep its authored pages and replace only infrastructure that is now managed by Docwright.
 `;
 }
 
@@ -1081,7 +1122,7 @@ Docwright exposes the same documentation in formats optimized for different read
 
 OpenWiki is intentionally optional. It is useful for agents, but generated text should enter the repository through review PRs and should not replace curated docs.
 
-The dogfood config for ${config.project.name} enables OpenWiki as repository-local supplemental context.
+This project currently ${config.agent.openwiki === "repo" ? "enables" : "does not enable"} the optional OpenWiki workflow.
 `;
 }
 
@@ -1220,17 +1261,15 @@ tags: [agents, source-map]
 
 # For Agents
 
-Read this page before editing documentation infrastructure.
+Read this page before editing ${config.project.name} documentation or its publishing infrastructure.
 
 ## Source Map
 
-- ` + "`packages/docwright/src/config.ts`" + ` defines the public configuration shape.
-- ` + "`packages/docwright/src/docusaurus.ts`" + ` turns that config into a Docusaurus site.
-- ` + "`packages/docwright/src/agent-artifacts.ts`" + ` generates ` + "`llms.txt`" + `, ` + "`llms-full.txt`" + `, Markdown mirrors, and ` + "`docs-index.json`" + `.
-- ` + "`packages/docwright/src/doctor.ts`" + ` validates docs metadata, links, generated artifacts, and workflows.
-- ` + "`packages/create-docwright/src/cli.ts`" + ` exposes init, sync, doctor, and artifact commands.
-- ` + "`docs/`" + ` is the canonical dogfood documentation.
-- ` + "`website/`" + ` is generated/synced shell infrastructure.
+- ` + "`docs/`" + ` is the canonical human-authored documentation.
+- ` + "`docwright.config.ts`" + ` defines project, site, search, and agent settings.
+- ` + "`website/`" + ` is managed Docusaurus shell infrastructure.
+- ` + "`llms.txt`" + ` and ` + "`docs-index.json`" + ` are generated discovery entrypoints.
+- ` + "`AGENTS.md`" + ` contains repository-level agent instructions.
 
 ## Invariants
 
@@ -1238,7 +1277,7 @@ Read this page before editing documentation infrastructure.
 - Do not overwrite project-authored docs during sync.
 - Keep generated artifacts deterministic so stale checks are meaningful.
 - Keep local search as the zero-credential default.
-- Run ` + "`pnpm docwright:verify`" + ` before declaring documentation infrastructure working.
+- Run ` + "`pnpm docwright:verify`" + ` before declaring documentation changes working.
 
 ## Current Project
 
