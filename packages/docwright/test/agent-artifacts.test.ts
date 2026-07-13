@@ -4,8 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   defineDocwrightConfig,
+  defaultConfigFile,
+  collectDocsPages,
   generateAgentArtifacts,
   runDoctor,
+  scaffoldDocwright,
   createDocwrightDocusaurusConfig,
   createDocwrightSidebars,
   type DocwrightConfig
@@ -54,7 +57,7 @@ Hello.
     await rm(rootDir, { recursive: true, force: true });
   });
 
-  it("preserves import and export examples while removing top-level MDX statements", async () => {
+  it("preserves import and export examples while removing multiline top-level MDX statements", async () => {
     const rootDir = await tempRepo();
     const config = testConfig();
 
@@ -66,7 +69,16 @@ description: Project overview for agents and users.
 sidebar_position: 1
 ---
 
-import Example from "./example";
+import {
+  Example,
+  OtherExample
+} from "./example";
+
+export const metadata = {
+  category: "example"
+};
+
+export const bracePattern = /\{/;
 
 # Test Project
 
@@ -81,9 +93,77 @@ export default defineConfig({});
     await generateAgentArtifacts({ rootDir, config });
     const full = await readFile(path.join(rootDir, "llms-full.txt"), "utf8");
 
-    expect(full).not.toContain('import Example from "./example";');
+    expect(full).not.toContain("OtherExample");
+    expect(full).not.toContain("category: \"example\"");
+    expect(full).not.toContain("bracePattern");
     expect(full).toContain('import { defineConfig } from "example";');
     expect(full).toContain("export default defineConfig({});");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("matches Docusaurus routes for ids, relative slugs, category indexes, and number prefixes", async () => {
+    const rootDir = await tempRepo();
+    const config = testConfig();
+
+    await writeDocIndex(rootDir);
+    await writeDoc(rootDir, "guide/hello.md", "Hello", "id: welcome");
+    await writeDoc(rootDir, "guide/other.md", "Other", "slug: ../reference");
+    await writeDoc(rootDir, "concepts/readme.md", "Concepts");
+    await writeDoc(rootDir, "01-start/02-install.md", "Install");
+
+    const pages = await collectDocsPages(rootDir, config);
+    const routes = Object.fromEntries(
+      pages.map((page) => [page.relativePath, page.routePath])
+    );
+
+    expect(routes).toMatchObject({
+      "guide/hello.md": "/docs/guide/welcome",
+      "guide/other.md": "/docs/reference",
+      "concepts/readme.md": "/docs/concepts",
+      "01-start/02-install.md": "/docs/start/install"
+    });
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("rejects duplicate public routes before writing ambiguous artifacts", async () => {
+    const rootDir = await tempRepo();
+    const config = testConfig();
+
+    await writeDocIndex(rootDir);
+    await writeDoc(rootDir, "one.md", "One", "slug: /same");
+    await writeDoc(rootDir, "two.md", "Two", "slug: /same");
+
+    await expect(collectDocsPages(rootDir, config)).rejects.toThrow(
+      "Duplicate public route '/docs/same'"
+    );
+
+    const result = await runDoctor({ rootDir, config });
+    expect(result.errors.join("\n")).toContain("Duplicate public route '/docs/same'");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
+  it("reports invalid optional routing front matter", async () => {
+    const rootDir = await tempRepo();
+    const config = testConfig();
+
+    await writeDocIndex(rootDir);
+    await writeDoc(
+      rootDir,
+      "invalid.md",
+      "Invalid",
+      "id: nested/id\nslug: 42\nparse_number_prefixes: yes"
+    );
+
+    const result = await runDoctor({ rootDir, config });
+
+    expect(result.errors.join("\n")).toContain("front matter 'id' cannot include '/'");
+    expect(result.errors.join("\n")).toContain("front matter 'slug' must be a non-empty string");
+    expect(result.errors.join("\n")).toContain(
+      "front matter 'parse_number_prefixes' must be a boolean"
+    );
 
     await rm(rootDir, { recursive: true, force: true });
   });
@@ -260,6 +340,24 @@ sidebar_position: 2
     );
   });
 
+  it("escapes JSON-LD values that could close the script element", () => {
+    const config = createDocwrightDocusaurusConfig(
+      defineDocwrightConfig({
+        ...testConfig(),
+        project: {
+          ...testConfig().project,
+          tagline: "Safe </script><script>alert(1)</script> docs."
+        }
+      })
+    );
+    const jsonLd = (config.headTags as Array<{ innerHTML?: string }>).find(
+      (tag) => tag.innerHTML
+    )?.innerHTML;
+
+    expect(jsonLd).not.toContain("</script>");
+    expect(jsonLd).toContain("\\u003c/script\\u003e");
+  });
+
   it("registers the Algolia theme when Algolia search is configured", () => {
     const config = createDocwrightDocusaurusConfig(
       defineDocwrightConfig({
@@ -327,6 +425,54 @@ sidebar_position: 2
     ).toThrowError(
       /project\.name must be a non-empty string[\s\S]*project\.repoUrl must be an absolute http\(s\) URL[\s\S]*site\.baseUrl must start and end[\s\S]*search\.provider must be 'local' or 'algolia'/u
     );
+  });
+
+  it("rejects unsafe URL components and base paths", () => {
+    expect(() =>
+      defineDocwrightConfig({
+        ...testConfig(),
+        project: {
+          ...testConfig().project,
+          docsUrl: "https://user:password@example.com/docs?preview=true"
+        },
+        site: { ...testConfig().site, baseUrl: "//example.com/" }
+      })
+    ).toThrowError(
+      /project\.docsUrl must not include URL credentials[\s\S]*project\.docsUrl must not include a query string or fragment[\s\S]*site\.baseUrl must be a safe absolute URL path/u
+    );
+  });
+
+  it("escapes generated JavaScript config values", () => {
+    const config = defaultConfigFile('project"; globalThis.pwned = true; //', {
+      owner: 'owner"; globalThis.pwned = true; //',
+      repo: 'repo"; globalThis.pwned = true; //'
+    });
+
+    expect(config).not.toContain('name: "Project"; globalThis.pwned');
+    expect(config).toContain('name: "Repo\\\"; GlobalThis.pwned = True; //"');
+    expect(config).toContain('organizationName: "owner\\\"; globalThis.pwned');
+  });
+
+  it("pins generated GitHub Actions and withholds checkout credentials", async () => {
+    const rootDir = await tempRepo();
+    const config = defineDocwrightConfig({
+      ...testConfig(),
+      agent: { ...testConfig().agent, openwiki: "repo" }
+    });
+
+    await scaffoldDocwright({ rootDir, config, mode: "init" });
+    const workflows = await Promise.all(
+      ["ci.yml", "deploy-docs.yml", "openwiki-update.yml"].map((name) =>
+        readFile(path.join(rootDir, ".github/workflows", name), "utf8")
+      )
+    );
+    const workflowText = workflows.join("\n");
+
+    expect(workflowText).not.toMatch(/uses:\s+[^\s#]+@v\d+/u);
+    expect(workflowText).toMatch(/uses:\s+actions\/checkout@[a-f0-9]{40}/u);
+    expect(workflows[2]).toContain("persist-credentials: false");
+
+    await rm(rootDir, { recursive: true, force: true });
   });
 
   it("reports malformed config instead of throwing from doctor", async () => {
@@ -399,6 +545,28 @@ tags: [overview]
 # Test Project
 
 Hello.
+`,
+    "utf8"
+  );
+}
+
+async function writeDoc(
+  rootDir: string,
+  relativePath: string,
+  title: string,
+  extraFrontMatter = ""
+): Promise<void> {
+  const filePath = path.join(rootDir, "docs", relativePath);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(
+    filePath,
+    `---
+title: ${title}
+description: ${title} documentation for testing.
+${extraFrontMatter}
+---
+
+# ${title}
 `,
     "utf8"
   );

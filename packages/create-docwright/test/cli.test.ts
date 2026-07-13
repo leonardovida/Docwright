@@ -241,6 +241,27 @@ Project-owned content.
     await rm(rootDir, { recursive: true, force: true });
   });
 
+  it("ignores unsafe GitHub remote identifiers", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
+    const cliPath = path.resolve("dist/cli.js");
+
+    await execFileAsync("git", ["init"], { cwd: rootDir });
+    await execFileAsync("git", [
+      "remote",
+      "add",
+      "origin",
+      'https://github.com/octo-org/repo";globalThis.pwned=true;//'
+    ], { cwd: rootDir });
+    await execFileAsync(process.execPath, [cliPath, "init", "--cwd", rootDir]);
+
+    const config = await readFile(path.join(rootDir, "docwright.config.ts"), "utf8");
+
+    expect(config).toContain("https://github.com/OWNER/");
+    expect(config).not.toContain("globalThis.pwned");
+
+    await rm(rootDir, { recursive: true, force: true });
+  });
+
   it("escapes project text in the managed homepage", async () => {
     const rootDir = await mkdtemp(path.join(os.tmpdir(), "create-docwright-test-"));
     const cliPath = path.resolve("dist/cli.js");

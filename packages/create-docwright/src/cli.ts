@@ -171,9 +171,19 @@ function parseGitHubRemoteUrl(remoteUrl: string): GitHubRemoteProject | undefine
     return undefined;
   }
 
+  const owner = match.groups.owner;
+  const repo = match.groups.repo;
+
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]{0,38})$/iu.test(owner) ||
+    !/^[a-z0-9._-]+$/iu.test(repo)
+  ) {
+    return undefined;
+  }
+
   return {
-    owner: match.groups.owner,
-    repo: match.groups.repo
+    owner,
+    repo
   };
 }
 

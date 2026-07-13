@@ -57,19 +57,37 @@ export function normalizeDocwrightConfig(config: DocwrightConfig): DocwrightConf
     throw new Error(`Invalid Docwright config:\n- ${errors.join("\n- ")}`);
   }
 
-  const docsUrl = stripTrailingSlash(config.project.docsUrl);
+  const docsUrl = stripTrailingSlash(config.project.docsUrl.trim());
   const baseUrl = normalizeBaseUrl(config.site.baseUrl);
 
   return {
     ...config,
     project: {
       ...config.project,
-      docsUrl
+      name: config.project.name.trim(),
+      tagline: config.project.tagline.trim(),
+      repoUrl: stripTrailingSlash(config.project.repoUrl.trim()),
+      docsUrl,
+      license: config.project.license.trim()
     },
     site: {
       ...config.site,
+      organizationName: config.site.organizationName.trim(),
+      projectName: config.site.projectName.trim(),
+      editUrl: config.site.editUrl.trim(),
       baseUrl
-    }
+    },
+    search:
+      config.search.provider === "algolia"
+        ? {
+            provider: "algolia",
+            algolia: {
+              appId: config.search.algolia.appId.trim(),
+              apiKey: config.search.algolia.apiKey.trim(),
+              indexName: config.search.algolia.indexName.trim()
+            }
+          }
+        : { provider: "local" }
   };
 }
 
@@ -100,6 +118,16 @@ export function getDocwrightConfigErrors(config: unknown): string[] {
   ] as const) {
     if (typeof value === "string" && value.trim() && !isHttpUrl(value)) {
       errors.push(`${field} must be an absolute http(s) URL.`);
+    } else if (typeof value === "string" && value.trim()) {
+      const url = new URL(value);
+
+      if (url.username || url.password) {
+        errors.push(`${field} must not include URL credentials.`);
+      }
+
+      if (url.search || url.hash) {
+        errors.push(`${field} must not include a query string or fragment.`);
+      }
     }
   }
 
@@ -108,6 +136,13 @@ export function getDocwrightConfigErrors(config: unknown): string[] {
 
     if (!baseUrl.startsWith("/") || !baseUrl.endsWith("/")) {
       errors.push("site.baseUrl must start and end with '/'.");
+    } else if (
+      baseUrl.startsWith("//") ||
+      baseUrl.includes("\\") ||
+      /[?#\s]/u.test(baseUrl) ||
+      baseUrl.split("/").some((segment) => segment === "." || segment === "..")
+    ) {
+      errors.push("site.baseUrl must be a safe absolute URL path.");
     }
   }
 

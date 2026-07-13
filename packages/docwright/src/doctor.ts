@@ -40,17 +40,23 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorResult> {
   validateConfig(options.config, errors, warnings);
 
   let pages: Awaited<ReturnType<typeof collectDocsPages>> = [];
+  let collectedDocs = false;
 
   if (hasDocsDir) {
     await validateDocsMetadata(docsDir, errors);
     await validateMarkdownLinks(docsDir, errors);
-    pages = await collectDocsPages(options.rootDir, options.config);
+    try {
+      pages = await collectDocsPages(options.rootDir, options.config);
+      collectedDocs = true;
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
   } else {
     errors.push("docs/ directory is required.");
   }
 
-  validateGeneratedArtifacts(options.config, pages, errors);
-  if (hasDocsDir) {
+  if (collectedDocs) {
+    validateGeneratedArtifacts(options.config, pages, errors);
     await validateGeneratedArtifactsCurrent(options.rootDir, options.config, errors);
   }
 
@@ -113,6 +119,27 @@ async function validateDocsMetadata(
     if (!/^[a-z0-9/_-]+\.mdx?$/u.test(relativePath)) {
       errors.push(
         `docs/${relativePath} must use a stable lowercase file path with only letters, numbers, '/', '_' and '-'.`
+      );
+    }
+
+    for (const field of ["id", "slug"] as const) {
+      const value = parsed.data[field];
+
+      if (value !== undefined && (typeof value !== "string" || !value.trim())) {
+        errors.push(`docs/${relativePath} front matter '${field}' must be a non-empty string.`);
+      }
+    }
+
+    if (typeof parsed.data.id === "string" && parsed.data.id.includes("/")) {
+      errors.push(`docs/${relativePath} front matter 'id' cannot include '/'.`);
+    }
+
+    if (
+      parsed.data.parse_number_prefixes !== undefined &&
+      typeof parsed.data.parse_number_prefixes !== "boolean"
+    ) {
+      errors.push(
+        `docs/${relativePath} front matter 'parse_number_prefixes' must be a boolean.`
       );
     }
   }
@@ -278,6 +305,7 @@ async function validateOpenWikiWorkflow(
     "contents: write",
     "openwiki@0.0.2",
     "OPENROUTER_API_KEY is not configured",
+    "persist-credentials: false",
     "steps.openwiki.outputs.ran == 'true'",
     "openwiki/**",
     "AGENTS.md",
@@ -288,6 +316,10 @@ async function validateOpenWikiWorkflow(
     if (!workflow.includes(snippet)) {
       errors.push(`OpenWiki workflow must include '${snippet}'.`);
     }
+  }
+
+  if (/uses:\s+[^\s#]+@v\d+/u.test(workflow)) {
+    errors.push("OpenWiki workflow actions must be pinned to full commit SHAs.");
   }
 }
 

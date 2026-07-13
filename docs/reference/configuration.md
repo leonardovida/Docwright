@@ -29,6 +29,8 @@ export default defineDocwrightConfig({
 - `docsUrl`: Public docs base URL, including the GitHub Pages project path when needed.
 - `license`: License label shown in metadata and footer.
 
+Public URLs must use HTTP or HTTPS without embedded credentials, query strings, or fragments. `site.baseUrl` must be a safe absolute path that starts and ends with `/`.
+
 ## Search
 
 Use `provider: "local"` for zero-credential search. Use `provider: "algolia"` only when `appId`, `apiKey`, and `indexName` are configured.

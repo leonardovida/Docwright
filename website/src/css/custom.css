@@ -18,6 +18,12 @@ html[data-theme="dark"] {
   --ifm-navbar-background-color: #111827;
   --ifm-footer-background-color: #0b1220;
   --ifm-color-primary: #68c2bd;
+  --ifm-color-primary-dark: #5db4af;
+  --ifm-color-primary-darker: #55aaa5;
+  --ifm-color-primary-darkest: #438c88;
+  --ifm-color-primary-light: #75cbc6;
+  --ifm-color-primary-lighter: #82d2cd;
+  --ifm-color-primary-lightest: #96ddd8;
 }
 
 .docwright-home-intro {

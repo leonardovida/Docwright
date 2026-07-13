@@ -503,22 +503,32 @@ export function defaultConfigFile(
   const projectSlug = packageNameFromProject(projectIdentifier);
   const owner = options.owner ?? "OWNER";
   const repo = options.repo ?? projectSlug;
+  const values = {
+    title: JSON.stringify(title),
+    tagline: JSON.stringify(`Documentation for ${title}.`),
+    repoUrl: JSON.stringify(`https://github.com/${owner}/${repo}`),
+    docsUrl: JSON.stringify(`https://${owner}.github.io/${repo}`),
+    owner: JSON.stringify(owner),
+    repo: JSON.stringify(repo),
+    baseUrl: JSON.stringify(`/${repo}/`),
+    editUrl: JSON.stringify(`https://github.com/${owner}/${repo}/edit/main/`)
+  };
 
   return `import { defineDocwrightConfig } from "docwright";
 
 export default defineDocwrightConfig({
   project: {
-    name: "${title}",
-    tagline: "Documentation for ${title}.",
-    repoUrl: "https://github.com/${owner}/${repo}",
-    docsUrl: "https://${owner}.github.io/${repo}",
+    name: ${values.title},
+    tagline: ${values.tagline},
+    repoUrl: ${values.repoUrl},
+    docsUrl: ${values.docsUrl},
     license: "MIT"
   },
   site: {
-    organizationName: "${owner}",
-    projectName: "${repo}",
-    baseUrl: "/${repo}/",
-    editUrl: "https://github.com/${owner}/${repo}/edit/main/"
+    organizationName: ${values.owner},
+    projectName: ${values.repo},
+    baseUrl: ${values.baseUrl},
+    editUrl: ${values.editUrl}
   },
   search: {
     provider: "local"
@@ -709,6 +719,12 @@ html[data-theme="dark"] {
   --ifm-navbar-background-color: #111827;
   --ifm-footer-background-color: #0b1220;
   --ifm-color-primary: #68c2bd;
+  --ifm-color-primary-dark: #5db4af;
+  --ifm-color-primary-darker: #55aaa5;
+  --ifm-color-primary-darkest: #438c88;
+  --ifm-color-primary-light: #75cbc6;
+  --ifm-color-primary-lighter: #82d2cd;
+  --ifm-color-primary-lightest: #96ddd8;
 }
 
 .docwright-home-intro {
@@ -868,9 +884,9 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: "22"
           cache: pnpm
@@ -901,18 +917,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: "22"
           cache: pnpm
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
         with:
           enablement: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm docwright:verify
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: website/build
   deploy:
@@ -923,7 +939,7 @@ jobs:
     needs: build
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5
 `;
 }
 
@@ -944,10 +960,10 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
-          persist-credentials: true
-      - uses: actions/setup-node@v6
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: "22"
       - name: Run OpenWiki
@@ -969,7 +985,7 @@ jobs:
           LANGCHAIN_TRACING_V2: "true"
       - name: Create OpenWiki update pull request
         if: steps.openwiki.outputs.ran == 'true'
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
           add-paths: |
             openwiki/**
@@ -1157,6 +1173,8 @@ export default defineDocwrightConfig({
 - ` + "`repoUrl`" + `: Public repository URL.
 - ` + "`docsUrl`" + `: Public docs base URL, including the GitHub Pages project path when needed.
 - ` + "`license`" + `: License label shown in metadata and footer.
+
+Public URLs must use HTTP or HTTPS without embedded credentials, query strings, or fragments. ` + "`site.baseUrl`" + ` must be a safe absolute path that starts and ends with ` + "`/`" + `.
 
 ## Search
 
