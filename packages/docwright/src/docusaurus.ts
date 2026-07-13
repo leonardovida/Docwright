@@ -57,7 +57,7 @@ export function createDocwrightDocusaurusConfig(config: DocwrightConfig): Config
       {
         tagName: "script",
         attributes: { type: "application/ld+json" },
-        innerHTML: JSON.stringify({
+        innerHTML: serializeJsonForHtml({
           "@context": "https://schema.org",
           "@type": "SoftwareSourceCode",
           name: config.project.name,
@@ -195,6 +195,15 @@ function docsEditUrl(config: DocwrightConfig, docPath: string): string {
   const relativePath = docPath.replaceAll("\\", "/").replace(/^\/+/, "");
 
   return `${base}/docs/${relativePath}`;
+}
+
+function serializeJsonForHtml(value: unknown): string {
+  return JSON.stringify(value)
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
 }
 
 export function createDocwrightSidebars() {
